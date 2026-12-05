@@ -42,7 +42,7 @@ def main():
     with h5py.File(path, "r") as f: 
         print("Root attributes:", dict(f.attrs))  # show the attributes of the root group
         ## NÃO MOSTROU QUALQUER TIPO DE ROOT ATTRIBUTE ----------------------------------
-        f.visititems(show_dataset)  # walk all groups and datasets and call show_dataset
+        f.visititems(show_dataset)  # walk all groups and datasets
 
         
 if __name__ == "__main__":
