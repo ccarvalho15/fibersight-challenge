@@ -30,3 +30,18 @@ Despite being `streaming`, there is no evidence of missing samples in the stored
 
 To decode the shape of `Trace/POINTS_380:2264`, we can see there are 1884 position samples, labelled by the half-open range [380, 2264). 3041 corresponds to the length of `Trace/Timestamps`, i.e., time. Given that this is a fiber trace, the remaining dimension (502) is likely spectral, which should be analyzed for verification.
 
+### 1.1.3 Timestamp format
+
+The `corner` printed for each dataset is a small block read from the start of every dimension to check the values and the layout of the data, without loading the full dataset into memory.
+
+For `.../Timestamps`, the raw corner values are `float64` numbers of the order of `1.79e9`. These are Unix epoch timestamps, i.e. seconds elapsed since 1970-01-01 00:00:00 UTC. So, the corner of every dataset whose name ends with `Timestamps` is converted to a datetime with `pandas`: The stored data is not modified. All other datasets are printed unchanged.
+
+```python
+if name.endswith("Timestamps"):
+            flat = np.ravel(sample)
+            dates = pd.to_datetime(flat, unit="s", utc=True).tz_convert("Europe/Lisbon")
+            print("  corner:", dates.strftime("%Y-%m-%d %H:%M:%S").tolist())
+        else:
+            print("  corner:", sample)
+```
+
