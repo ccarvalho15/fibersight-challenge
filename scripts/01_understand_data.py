@@ -34,7 +34,7 @@ def show_dataset(name, obj):  # called for each object inside the file
         sample = obj[corner]  # read only the "corner" of the dataset
         if name.endswith("Timestamps"):
             flat = np.ravel(sample) # flatten
-            dates = pd.to_datetime(flat, unit="s", utc=True).tz_convert("Europe/Lisbon") # epoch seconds to datetime (UTC)
+            dates = pd.to_datetime(flat, unit="s", utc=True).tz_convert("Europe/Lisbon") # epoch seconds to datetime (Lisbon time)
             print("  corner:", dates.strftime("%Y-%m-%d %H:%M:%S").tolist())  # só timestamps
         else:
             print("  corner:", sample)
