@@ -4,26 +4,29 @@ import h5py  # to open HDF5 files
 import numpy as np  # for numerical operations on arrays
 import pandas as pd
 
+from axis.time import axis_time
+from axis.position import axis_position
+from axis.frequency import axis_frequency
 
-def show_attributes(obj):  # print the attributes (metadata) of an HDF5 object
-    attrs = dict(obj.attrs)  # convert the attributes to a regular dictionary
-    if attrs: 
-        print("  attributes: ", attrs)
-    else:
-        print("  attributes: None")
+# configuration
+PATH = "data/challenge_main.hdf5"
+POS_START = 380 # fibre metre where index 0 starts
+DIST_TEST = [1, 2, 5, 10, 20, 50, 100, 500]
+MAX_SHIFT = 200 # largest shift tested (bins)
+FIGW = 13 # figure width
 
-
-def show_dataset(name, obj):  # called for each object inside the file
+def show_information(name, obj):  
+    """Called for every object in the file; only shows datasets."""
     if not isinstance(obj, h5py.Dataset):  # if the object is not a dataset
         return  # skip it and move on
 
-    print(f"\n{name}")  # print the dataset path
-    print("  shape:", obj.shape)  # array dimensions
-    print("  dtype:", obj.dtype)  # data type
-    print("  chunks:", obj.chunks)  # how the data is split internally into blocks
-    print("  compression:", obj.compression)  # compression algorithm, if any
-    show_attributes(obj)  # show the dataset attributes
-
+    print(f"\nDataset: {name}")  # print the dataset path
+    print(f"  shape:       {obj.shape}")  # array dimensions
+    print(f"  dtype:       {obj.dtype}")  # data type
+    print(f"  chunks:      {obj.chunks}")  # how the data is split internally into blocks
+    print(f"  compression: {obj.compression}")  # compression algorithm, if any
+    print(f"  attributes:  {dict(obj.attrs)}")  # attributes
+    
     limit = 5  # maximum number of values to read per dimension
     slices = []  # one slice per dimension
     for size in obj.shape:
@@ -33,26 +36,35 @@ def show_dataset(name, obj):  # called for each object inside the file
     try:  # try to run the following block
         sample = obj[corner]  # read only the "corner" of the dataset
         if name.endswith("Timestamps"):
-            flat = np.ravel(sample) # flatten
-            dates = pd.to_datetime(flat, unit="s", utc=True).tz_convert("Europe/Lisbon") # epoch seconds to datetime (Lisbon time)
-            print("  corner:", dates.strftime("%Y-%m-%d %H:%M:%S").tolist())  # só timestamps
+            dates = pd.to_datetime(np.ravel(sample), unit="s", utc=True).tz_convert("Europe/Lisbon") # epoch seconds to datetime (Lisbon time)
+            print(f"  corner (Europe/Lisbon): {dates.strftime('%Y-%m-%d %H:%M:%S').tolist()}")
         else:
-            print("  corner:", sample)
+            print(f"  corner: {sample}")
     except Exception as e:
-        print("  error reading corner:", e)
+        print(f"  [ERROR] Failed to read corner for '{name}': {e}")
 
+def title(text):
+    print(f"\n{'=' * 55}\n{text}\n{'=' * 55}")
 
-
-
-
-def main():
-    path = r"data\challenge_main.hdf5"
-    with h5py.File(path, "r") as f:  
-        print("Root attributes:", dict(f.attrs))  # attributes of the root group
-        f.visititems(show_dataset)  # walk all groups and datasets
-
+def main():   
+    with h5py.File(PATH, "r") as f:  
+        title("STRUCTURE")
+        f.visititems(show_information)  # walk all groups and datasets
+            
+        tp = f["Trace/POINTS_380:2264"] # considering (axis 0, axis 1, axis 2)
+        tt = f["Trace/Timestamps"][0, :]
+        et = f["Electrical/Timestamps"][0, :]
+        ee = f["Electrical/Electrical"][0, :]
         
-
-
+        title("AXIS 1 :: TIME")
+        axis_time(tp, tt, et)
+        
+        title("AXIS 2 :: POSITION")
+        is_valid = axis_position(tp, ee)
+        
+        title("AXIS 0 :: FREQUENCY")
+        axis_frequency(tp, ee, is_valid)
+        
+            
 if __name__ == "__main__": 
     main()
