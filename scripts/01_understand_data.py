@@ -10,10 +10,6 @@ from axis.frequency import axis_frequency
 
 # configuration
 PATH = "data/challenge_main.hdf5"
-POS_START = 380 # fibre metre where index 0 starts
-DIST_TEST = [1, 2, 5, 10, 20, 50, 100, 500]
-MAX_SHIFT = 200 # largest shift tested (bins)
-FIGW = 13 # figure width
 
 def show_information(name, obj):  
     """Called for every object in the file; only shows datasets."""

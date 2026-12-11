@@ -6,6 +6,13 @@ from itertools import groupby
 # variables
 POS_START = 380
 DIST_TEST = [1, 2, 5, 10, 20, 50, 100, 500]
+ZONES = {
+    "380-419":  (0, 39),
+    "420-521":  (40, 141),
+    "522-1024":  (142, 644),
+    "1025-2263": (645, 1884),
+}
+WARM_EDGE = 502  # first position valid at warm but saturated at cold
 
 
 def find_blocks(mask):
@@ -62,18 +69,46 @@ def axis_position(tp, ee):
     # Figure
     pos = POS_START + np.arange(len(is_valid))
     fig, (a1, a2, a3) = plt.subplots(3, 1, figsize=(13, 9), sharex=True, layout="constrained")
+    fig.suptitle("Axis 2 - Position: signal quality and invalid zones", fontsize=13, fontweight="bold")
+    fig.text(0.5, 0.965, "Cold: 2026-09-19 07:15 (18.57 °C)", fontsize=10, ha="center", va="top")
     a1.plot(pos, vec.mean(axis=0), lw=0.7)
-    a1.set_title("Mean signal per position")
+    a1.set_ylabel("Mean level (a.u.)")
+    a1.set_title("Mean over frequency", fontsize=8.5, loc="left", fontstyle="italic")
+    
     a2.plot(pos, vec.std(axis=0), lw=0.7, color="tab:orange")
-    a2.set_title("Spectral contrast (standard deviation)")
+    a2.set_ylabel("Std over frequency (a.u.)")
+    a2.set_title("Spectral contrast (std over 502 frequency bins)", fontsize=8.5, loc="left", fontstyle="italic")
+    
     a3.plot(pos, is_sat * 100, lw=0.7, color="tab:red")
-    a3.set_title("% of saturated bins")
+    a3.set_ylabel("Fraction of bins at global max (%)")
+    a3.set_title("Saturation flag (> 99% of bins at global maximum)", fontsize=8.5, loc="left", fontstyle="italic")
+
+    style = {
+        "380-419":   ("tab:orange", 0.10, "Low contrast, not used"),
+        "420-521":   ("tab:red",    0.15, "Invalid / saturated"),
+        "522-1024":  ("tab:green",  0.08, "Good zone"),
+        "1025-2263": ("0.5",        0.08, "Lower confidence, far field"),
+    }
+    for name, (lo, hi) in ZONES.items():
+        color, alpha, desc = style[name]
+        for k, ax in enumerate((a1, a2, a3)):
+            ax.axvspan(
+                POS_START + lo,
+                POS_START + hi,
+                color=color,
+                alpha=alpha,
+                lw=0,
+                label=desc if k == 0 else None,
+            )
+
+    a1.legend(loc="upper right", fontsize=8, ncol=2, framealpha=0.9)
     for ax in (a1, a2, a3):
         ax.set_xlim(pos[0], pos[-1])
         ax.grid(alpha=0.3)
-    a3.set_xlabel("Position (m)")
 
-    plt.savefig("figures/axis_position_cold_instant.png", dpi=300, bbox_inches="tight")
+    a3.set_xlabel("Position along fiber (m)")
+
+    plt.savefig("figures/axis_position.png", dpi=300, bbox_inches="tight")
     plt.show()
     
     return is_valid
