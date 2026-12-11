@@ -26,8 +26,8 @@ def median_corr(data, lag):
     
     
 def axis_position(tp, ee):
-    idx_min = int(np.nanargmin(ee))  # minimum instant of electrical signal
-    vec = tp[:, idx_min, :].astype(np.float32)  # (axis 0, axis 2)
+    idx = int(np.nanargmin(ee))  # minimum instant of electrical signal
+    vec = tp[:, idx, :].astype(np.float32)  # (axis 0, axis 2)
 
     # Find saturated or constant positions
     is_const = vec.std(axis=0) == 0
@@ -73,7 +73,7 @@ def axis_position(tp, ee):
         ax.grid(alpha=0.3)
     a3.set_xlabel("Position (m)")
 
-    plt.savefig("figures/axis_position.png", dpi=300, bbox_inches="tight")
+    plt.savefig("figures/axis_position_cold_instant.png", dpi=300, bbox_inches="tight")
     plt.show()
     
     return is_valid
