@@ -1,5 +1,3 @@
-# Purpose: inspect the structure of an HDF5 file without loading all the data.
-
 import h5py  # to open HDF5 files
 import numpy as np  # for numerical operations on arrays
 import pandas as pd
@@ -7,12 +5,9 @@ import pandas as pd
 from axis.time import axis_time
 from axis.position import axis_position
 from axis.frequency import axis_frequency
-
-# configuration
-PATH = "data/challenge_main.hdf5"
+from config import PATH
 
 def show_information(name, obj):  
-    """Called for every object in the file; only shows datasets."""
     if not isinstance(obj, h5py.Dataset):  # if the object is not a dataset
         return  # skip it and move on
 

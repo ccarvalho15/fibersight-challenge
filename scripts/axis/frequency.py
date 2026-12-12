@@ -2,10 +2,7 @@ from matplotlib import pyplot as plt
 import numpy as np  # for numerical operations on arrays
 from scipy import signal
 
-# variables
-POS_START = 380
-MAX_SHIFT = 75
-DISPLAY_SHIFT = 200
+from config import DISPLAY_SHIFT, MAX_SHIFT, POS_START, ZONES
 
 def spectral_shift(cold, warm, max_shift=MAX_SHIFT):
     """Return (shift in bins, r at best shift, r at zero shift)."""
@@ -39,9 +36,12 @@ def axis_frequency(tp, ee, is_valid):
     x_m = POS_START + pos
 
     # Summarise each zone; metrics as rows so the names fit without abbreviations.
-    zones = [("380-419 m", "near field", 380, 419),
-             ("522-1024 m", "good zone", 522, 1024),
-             ("1025-2263 m", "far field", 1025, 2263)]
+    zones = []
+    for name, label in (("380-419", "near field"),
+                        ("522-1024", "good zone"),
+                        ("1025-2263", "far field")):
+        lo, hi = ZONES[name]
+        zones.append((f"{name} m", label, POS_START + lo, POS_START + hi))
     stats = []
     for name, label, lo, hi in zones:
         m = (x_m >= lo) & (x_m <= hi)
@@ -76,7 +76,7 @@ def axis_frequency(tp, ee, is_valid):
             ("Correlation at best shift", "r_best", "13.3f"),
             ("Correlation at zero shift", "r_zero", "+13.3f"),
             ("Control (wrong position)**", "r_ctrl", "13.3f"),
-            ("Pinned at +/-75 bins***", "pinned", "13.1%"),
+            (f"Pinned at +/-{MAX_SHIFT} bins***", "pinned", "13.1%"),
         ]
         for text, key, spec in rows:
             values = "".join(f"{z[key]:>{spec}}" for z in stats)
@@ -84,7 +84,7 @@ def axis_frequency(tp, ee, is_valid):
 
         print('\n*   "Within" = distance to the zone median shift, not detection accuracy.')
         print('**  "Control" = cold spectrum of a position vs the warm spectrum 50 positions ahead.')
-        print('*** "Pinned" = best lag on the +/-75 search edge (true shift may lie outside).')
+        print(f'*** "Pinned" = best lag on the +/-{MAX_SHIFT} search edge (true shift may lie outside).')
 
 
     # FIGURE
@@ -120,18 +120,26 @@ def axis_frequency(tp, ee, is_valid):
     # ---------------------------------------------------------------- figura 2: heatmap
     fig2, ax3 = plt.subplots(figsize=(12, 5.5), layout="constrained")
     fig2.suptitle("Cold-warm cross-correlation surface", fontsize=13, fontweight="bold")
-    ax3.axvspan(419.5, 521.5, color="0.75", zorder=0,
-                label="invalid at cold (420-521 m)")
+    invalid_lo, invalid_hi = ZONES["420-521"]
+    good_lo, good_hi = ZONES["522-1024"]
+    far_lo, _ = ZONES["1025-2263"]
+    ax3.axvspan(POS_START + invalid_lo - 0.5, POS_START + invalid_hi + 0.5,
+                color="0.75", zorder=0,
+                label=f"invalid at cold ({POS_START + invalid_lo}-{POS_START + invalid_hi} m)")
     mesh = ax3.pcolormesh(x_full, lags, C_full.T, shading="auto",
                           cmap="viridis", vmin=0, vmax=0.5, zorder=1)
     ax3.plot(x_full, lag_line, color="w", lw=0.8, zorder=2,
              label="ridge (r ≥ 0.25)")
     ax3.axhline(0, color="w", ls=":", lw=0.7, zorder=2)
     # fronteiras das zonas
-    ax3.axvline(522, color="w", ls="--", lw=0.7, zorder=2)
-    ax3.axvline(1024.5, color="w", ls="--", lw=0.7, zorder=2)
-    ax3.text(527, -194, "good zone (522-1024 m)", color="w", fontsize=7)
-    ax3.text(1030, -194, "lower confidence (1025-2263 m)", color="w", fontsize=7)
+    ax3.axvline(POS_START + good_lo, color="w", ls="--", lw=0.7, zorder=2)
+    ax3.axvline(POS_START + good_hi + 0.5, color="w", ls="--", lw=0.7, zorder=2)
+    ax3.text(POS_START + good_lo + 5, -194,
+             f"good zone ({POS_START + good_lo}-{POS_START + good_hi} m)",
+             color="w", fontsize=7)
+    ax3.text(POS_START + far_lo + 5, -194,
+             f"lower confidence ({POS_START + far_lo}-{POS_START + ZONES['1025-2263'][1]} m)",
+             color="w", fontsize=7)
     ax3.set_xlim(POS_START, POS_START + n_positions - 1)
     ax3.set_ylim(-DISPLAY_SHIFT, DISPLAY_SHIFT)
     ax3.set_xlabel("Position along fibre (m)")
@@ -139,8 +147,7 @@ def axis_frequency(tp, ee, is_valid):
     ax3.legend(loc="upper right", fontsize=7, framealpha=0.9)
 
     fig2.colorbar(mesh, ax=ax3, label="Pearson r")
-    fig2.savefig("figures/axis_frequency_heatmap.png", dpi=300,
-                 bbox_inches="tight")
+    fig2.savefig("figures/axis_frequency_heatmap.png", dpi=300, bbox_inches="tight")
     plt.show()
 
     return pos, res

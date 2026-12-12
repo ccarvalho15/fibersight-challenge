@@ -1,19 +1,12 @@
 import argparse
 import sys
-from pathlib import Path
 import h5py
 
+from config import BLOCK, CACHE, GOOD, PATH
 from fiber.shift import compute_shifts, load_results
 from fiber.quality import stage_overview
 from fiber.spatial import stage_spatial
-from fiber.sensor import stage_temperature, stage_map, fig_temperature_map
-
-
-# ----------------------------------------------------------------- configuration
-PATH = "data/challenge_main.hdf5" # input cube: (frequency, time, position)
-CACHE = Path("results/shift.npz")  # cached shift, r_peak and boundary flag
-GOOD = (142, 644) # good-zone index range (522-1024 m), from Task 1
-BLOCK = 1
+from fiber.sensor import stage_temperature, stage_map, temperature_map
 
 
 # ----------------------------------------------------------------- main
@@ -54,10 +47,9 @@ def main():
     stage_spatial(res)
     title("STAGE 4 :: SHIFT VS ELECTRICAL SENSOR")
     stage_temperature(res)
-
     title("STAGE 5 :: TEMPERATURE MAP")
     stage_map(res)
-    fig_temperature_map(res)
+    temperature_map(res)
 
 
 if __name__ == "__main__":

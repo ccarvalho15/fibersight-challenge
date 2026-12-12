@@ -5,12 +5,7 @@ import warnings
 import numpy as np
 from scipy.fft import irfft, next_fast_len, rfft
 
-N_FREQ = 502                             # samples per spectrum
-N_FFT = next_fast_len(2 * N_FREQ - 1)    # 1024: keeps the FFT correlation linear
-MAX_SHIFT = 75                           # search lags in [-75, +75] bins (Task 1 window)
-CACHE = "results/shift.npz"              # cached shift, r_peak and boundary flag
-MIN_USABLE_PER_TIME = 50                 # minimum usable positions per instant
-R_MIN = 0.3                              # minimum peak correlation for a usable estimate
+from config import BLOCK, CACHE, MAX_SHIFT, MIN_USABLE_PER_TIME, POS_START, R_MIN
 
 def estimate_shift_block(spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX_SHIFT) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     
@@ -31,10 +26,11 @@ def estimate_shift_block(spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX
         return nan, nan.copy(), nan.copy(), np.zeros(n_times, dtype=bool)
 
     # Cross-correlation via FFT: irfft(FFT(spec) * conj(FFT(ref))).
-    # N_FFT >= 2*n_freq-1 avoids wrap-around between neighbouring spectra.
-    spec_fft = rfft(spec, n=N_FFT, axis=1)
-    ref_fft = rfft(ref, n=N_FFT)
-    corr = irfft(spec_fft * np.conj(ref_fft), n=N_FFT, axis=1)
+    # n_fft >= 2*n_freq-1 avoids wrap-around between neighbouring spectra.
+    n_fft = next_fast_len(2 * spec.shape[1] - 1)
+    spec_fft = rfft(spec, n=n_fft, axis=1)
+    ref_fft = rfft(ref, n=n_fft)
+    corr = irfft(spec_fft * np.conj(ref_fft), n=n_fft, axis=1)
 
     # Dividing by the norms turns the raw overlap into a Pearson correlation.
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -42,7 +38,7 @@ def estimate_shift_block(spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX
 
     # In the circular output, negative lags sit at the end of the array.
     # Keep lag 0, positive 1..max_shift, and negative -max_shift..-1.
-    lag_cols = np.r_[0 : max_shift + 1, N_FFT - max_shift : N_FFT]
+    lag_cols = np.r_[0 : max_shift + 1, n_fft - max_shift : n_fft]
     lag_values = np.r_[0 : max_shift + 1, -max_shift : 0].astype(np.int16)
     window = corr[:, lag_cols]
 
@@ -84,7 +80,7 @@ def load_results(cache=CACHE):
     return res
 
 
-def compute_shifts(tp, tt, ee, cache, good, block=25):
+def compute_shifts(tp, tt, ee, cache, good, block=BLOCK):
     """Compute shift(t, z) from the trace cube and save the cache."""
     t0 = time.time()
     a, b = good
@@ -117,7 +113,7 @@ def compute_shifts(tp, tt, ee, cache, good, block=25):
     # The cache contains the matrix, its axes, and the instants used as reference.
     np.savez_compressed(
         cache, shift=shift, r_peak=r_peak, at_limit=at_limit,
-        times=tt, electrical=ee, position_m=(380 + np.arange(a, b + 1)).astype(np.float32),
+        times=tt, electrical=ee, position_m=(POS_START + np.arange(a, b + 1)).astype(np.float32),
         t_cold=np.int32(t_cold), t_warm=np.int32(t_warm),
     )
     print(f"computed in {(time.time() - t0) / 60:.1f} min -> {cache}")

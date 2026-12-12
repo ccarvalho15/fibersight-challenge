@@ -4,15 +4,10 @@ import pandas as pd
 from scipy.stats import pearsonr
 from itertools import groupby
 
+from config import POS_START, ZONES
+
 # variables
-POS_START = 380
 DIST_TEST = [1, 2, 5, 10, 20, 50, 100, 500]
-ZONES = {
-    "380-419":  (0, 39),
-    "420-521":  (40, 141),
-    "522-1024":  (142, 644),
-    "1025-2263": (645, 1883),
-}
 WARM_EDGE = 502  # first position valid at warm but saturated at cold
 
 
@@ -110,7 +105,7 @@ def axis_position(tp, ee, tt):
 
     a3.set_xlabel("Position along fiber (m)")
 
-    plt.savefig("figures/axis_position.png", dpi=300, bbox_inches="tight")
+    plt.savefig("figures/axis_position.png.png", dpi=300, bbox_inches="tight")
     plt.show()
     
     return is_valid

@@ -1,21 +1,6 @@
 # FiberSight challenge
 
-Analysis of a distributed fiber-sensing data cube (frequency × time × position) recorded over 48 hours together with an electrical (temperature-like) sensor.
-
-## Key results
-
-| Item                 | Result                                                            |
-| -------------------- | ----------------------------------------------------------------- |
-| Data cube            | `(502, 3041, 1884)` = frequency × time × position                 |
-| Time axis            | 3041 samples, ~57 s apart, 47.99 h, no gaps                       |
-| Position axis        | 380–2263 m, 1 m step (inferred)                                   |
-| Invalid block        | 420–521 m (102 positions), excluded                               |
-| Good zone            | 522–1024 m                                                        |
-| Cold → warm shift    | **+36 bins** (median, good zone); 64% of positions within ±5 bins |
-| Apparent sensitivity | ~5.2 bins/°C from the cold/warm pair; **5.33 bins/°C** from the full-time series |
-| Shift vs sensor      | **r = 0.966** (n = 3041); apparent lag **+48 min**                |
-| Usable estimates     | 86.0% of position-time pairs; median 465 of 503 positions per instant |
-| Shift unit           | Bins (no frequency calibration stored in the file)                |
+Analysis of a distributed fiber-sensing data cube (frequency x time x position) recorded over 48 hours together with an electrical (temperature-like) sensor.
 
 ## 1. How to run
 
@@ -33,24 +18,23 @@ From the repository root:
 
 ```
 py -3 scripts/01_understand_data.py
-py -3 scripts/02_what_fiber_doing.py               # quick low-resolution check
+py -3 scripts/02_what_fiber_doing.py               # uses the cached shift, ~10 s
 py -3 scripts/02_what_fiber_doing.py --recompute   # full run, ~1.5 min
-py -3 scripts/03_task2_temperature_map.py          # writes the Task 2 map
 ```
 
 | Script                          | Task   | Output                                                                                                              |
 | ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
 | `01_understand_data.py`         | Task 1 | Prints the file inventory and per-axis checks; writes `axis_time.png`, `axis_position.png`, `axis_frequency_heatmap.png` to `figures/` |
-| `02_what_fiber_doing.py`        | Task 2 | Quick check by default; `--recompute` writes `results/shift.npz` (~1.5 min)                                          |
-| `03_task2_temperature_map.py`   | Task 2 | Reads the cache and writes `figures/task2_temperature_map.png`                                                       |
+| `02_what_fiber_doing.py`        | Task 2 | Loads `results/shift.npz` by default or recomputes it with `--recompute`; prints Stages 2–5 and writes `figures/temperature_map.png` |
 
-In Task 1, the figures are saved as the script runs, but they are only displayed together at the end of the run; close the windows to finish the script. Task 2 writes no figures during `02`; the map is saved by `03` without opening any window, so both can run unattended.
+In Task 1, the figures are saved as the script runs, but they are only displayed together at the end of the run; close the windows to finish the script. Task 2 writes `figures/temperature_map.png` at the end of Stage 5 and also displays it; close the window to finish the run.
 
 ### 1.4 Repository layout
 
 ```
 data/       raw HDF5 file (not versioned)
-scripts/    01_understand_data.py, 02_what_fiber_doing.py, 03_task2_temperature_map.py
+scripts/    01_understand_data.py, 02_what_fiber_doing.py, config.py
+            axis/ (Task 1 modules), fiber/ (Task 2 modules)
 figures/    generated figures
 results/    generated arrays (not versioned)
 ```
@@ -243,9 +227,9 @@ An estimate is used only when `r ≥ 0.3` and the shift is not pinned at the $\p
 ### 3.2 Inferred temperature over time and along the fiber
 
 <p align="center">
-    <img src="figures/task2_temperature_map.png" alt="Inferred temperature along the good zone over 48 h" width="950" />
+    <img src="figures/temperature_map.png" alt="Inferred temperature along the good zone over 48 h" width="950" />
 </p>
-<p align="center"><em>Figure 4 — Task 2. Top: electrical sensor (°C inferred). Bottom: temperature inferred from the spectral shift as T_cold + shift / (5.33 bins/°C). All estimates are shown; a 9-position median is applied only for display. Dashed lines mark the cold reference and warm peak.</em></p>
+<p align="center"><em>Figure 4 — Task 2. Top: electrical sensor (measured, shown as an independent reference). Bottom: temperature inferred from the spectral shift as T_cold + shift / (5.33 bins/°C). All estimates are shown; a 9-position median is applied only for display. Dashed lines mark the cold reference and warm peak.</em></p>
 
 The good zone moves as one block. At the cold reference the inferred temperature equals the sensor value by construction; during the two warm afternoons the median shift reaches +36 bins, about +6.8 °C, and the whole segment moves together. The two diurnal cycles repeat with the same shape, and no position stays behind or jumps independently. The transitions take a few hours and the field is smooth in both time and position.
 
@@ -318,28 +302,3 @@ The +48 min lag is an apparent cross-correlation lag, not a calibrated thermal t
 
 I used AI assistance to structure the analysis, draft the plotting code and review the README. I used it to challenge my interpretation — for example, the search-window sensitivity, the near-field artifact, the far-field control and the quick-check gate (cold 0 bins, warm +36 bins) before the 1.5-million-estimate run — not to generate results. Every number in this README was produced by the scripts in this repository and re-run against the HDF5. I checked the cold/warm instants, the invalid block, the per-zone agreement table, the spatial correlation and the time-axis labels independently.
 
-## Appendix — constants and reproduction
-
-| Constant              | Value                                                                 |
-| --------------------- | --------------------------------------------------------------------- |
-| Data cube             | `(502, 3041, 1884)` = frequency × time × position                     |
-| Frequency bins        | 502                                                                   |
-| Estimate window       | ±75 bins (Task 1 and Task 2)                                          |
-| Display window        | ±200 bins (Figure 1 only)                                             |
-| Quality threshold     | r ≥ 0.3, shift not pinned at ±75                                      |
-| FFT length            | 1024                                                                  |
-| Good zone             | indices 142–644, 522–1024 m (503 positions)                           |
-| Cold instant          | index 1981, 2026-09-19 07:15:31 WEST, 18.57 °C                        |
-| Warm instant          | index 2702, 2026-09-19 18:39:05 WEST, 25.43 °C                        |
-| Time step             | median 57 s (54–60 s), 3041 samples, 47.99 h                          |
-| At-limit estimates    | 0.02% of the good zone                                                |
-
-Reproduction from the repository root:
-
-```
-py -3 scripts/01_understand_data.py
-py -3 scripts/02_what_fiber_doing.py --recompute
-py -3 scripts/03_task2_temperature_map.py
-```
-
-The full run regenerates `results/shift.npz` (11.7 MB, not versioned) with `shift`, `r_peak`, `at_limit`, `times`, `position_m`, `electrical`, `t_cold` and `t_warm`; `03_task2_temperature_map.py` then writes `figures/task2_temperature_map.png`.

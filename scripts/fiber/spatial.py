@@ -3,7 +3,7 @@ import pandas as pd
 from scipy import signal
 from scipy.stats import pearsonr
 
-LAG_WINDOW = 120                         # max sensor lag searched, in samples (~2 h)
+from config import LAG_WINDOW
 
 def cross_lag(x, y, dt_s, window=LAG_WINDOW):
     """Return the lag of `x` against `y`, in minutes, within ±`window` samples.

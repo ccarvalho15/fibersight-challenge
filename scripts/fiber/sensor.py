@@ -5,11 +5,7 @@ from scipy import signal
 from scipy.stats import pearsonr
 import matplotlib.dates as mdates
 
-LAG_WINDOW = 120 # max sensor lag searched, in samples (~2 h)
-SMOOTH_POS = 9 # positions used to smooth the map for display
-T_MIN, T_MAX = 18.3, 25.6 # temperature colour scale / sensor axis (°C)
-R_MIN = 0.3 # minimum peak correlation for a usable estimate
-MAX_SHIFT = 75 # search lags in [-75, +75] bins (Task 1 window)
+from config import LAG_WINDOW, MAX_SHIFT, R_MIN, SMOOTH_POS
 
 def cross_lag(x, y, dt_s, window=LAG_WINDOW):
     """Return the lag of `x` against `y`, in minutes, within ±`window` samples.
@@ -53,7 +49,9 @@ def stage_map(res):
         idx = np.where(day == d)[0]
         cols.append((d.strftime("%d %b"), idx[np.argmax(ee[idx])]))
 
-    print("Temperature inferred from the shift (good zone, 522-1024 m)\n")
+    pos = res["position_m"]
+    print(f"Temperature inferred from the shift "
+          f"(good zone, {pos[0]:.0f}-{pos[-1]:.0f} m)\n")
     print(f"{'':29s}" + "".join(f"{name:>13s}" for name, _ in cols))
     print()
     rows = [
@@ -68,18 +66,17 @@ def stage_map(res):
 
     print(f'\n*   Inferred T = T_cold + shift / slope; T_cold = {T_cold:.2f} °C at '
           f'{dates[int(res["t_cold"])]:%d %b %H:%M}, slope = {res["slope"]:.2f} bins/°C.')
-    print('**  Bias = inferred - sensor; usable = r >= 0.3 and not pinned at +/-75 bins; '
-          'the map shows all cells.')
+    print(f'**  Bias = inferred - sensor; usable = r >= {R_MIN:.1f} and not pinned at '
+          f'+/-{MAX_SHIFT} bins; the map shows all cells.')
 
 
-def fig_temperature_map(res):
+def temperature_map(res):
     dates = pd.to_datetime(res["times"], unit="s", utc=True).tz_convert("Europe/Lisbon")
     pos, ee = res["position_m"], res["electrical"]
     t_num = mdates.date2num(dates)
     i_cold, i_warm = int(res["t_cold"]), int(res["t_warm"])
     t_cold, t_warm = t_num[i_cold], t_num[i_warm]
     T_cold = ee[i_cold]
-    T_warm = ee[i_warm]
 
     # Convert every shift to an inferred temperature, then smooth only along
     # position so the horizontal striping is easier to read. All estimates are
@@ -90,6 +87,15 @@ def fig_temperature_map(res):
               .median()
               .to_numpy().T)
 
+    # Colour scale from the trustworthy estimates: the raw min/max are set by
+    # shifts near the search limit and would wash out the physical signal.
+    ok = (res["r_peak"] >= R_MIN) & ~res["at_limit"]
+    v = T_map[ok]
+    T_MIN = min(float(np.nanmin(ee)), float(np.nanpercentile(v, 0.1))) - 0.1
+    T_MAX = max(float(np.nanmax(ee)), float(np.nanpercentile(v, 99.9))) + 0.1
+    sensor_lo = float(np.nanmin(ee)) - 0.2
+    sensor_hi = float(np.nanmax(ee)) + 0.2
+
     fig = plt.figure(figsize=(12, 7.6), constrained_layout=True)
     gs = fig.add_gridspec(2, 2, height_ratios=[1, 4.2], width_ratios=[1, 0.025])
     ax_t = fig.add_subplot(gs[0, 0])
@@ -98,7 +104,7 @@ def fig_temperature_map(res):
 
     ax_t.plot(t_num, ee, color="C1", lw=1.2)
     ax_t.set_ylabel("Sensor (°C)")
-    ax_t.set_ylim(T_MIN, T_MAX)
+    ax_t.set_ylim(sensor_lo, sensor_hi)
     ax_t.tick_params(labelbottom=False)
     ax_t.set_title(
     "Electrical sensor: measured temperature used as independent reference",
@@ -123,8 +129,9 @@ def fig_temperature_map(res):
     for ax in (ax_t, ax_m):
         ax.axvline(t_cold, color="0.25", ls="--", lw=0.8, alpha=0.8)
         ax.axvline(t_warm, color="0.25", ls="--", lw=0.8, alpha=0.8)
-    ax_t.text(t_cold, 25.5, f" cold ref", ha="right", va="top", fontsize=8, color="0.25")
-    ax_t.text(t_warm, 25.5, f" warm peak", ha="left", va="top", fontsize=8, color="0.25")
+    y_text = sensor_hi - 0.1
+    ax_t.text(t_cold, y_text, " cold ref", ha="right", va="top", fontsize=8, color="0.25")
+    ax_t.text(t_warm, y_text, " warm peak", ha="left", va="top", fontsize=8, color="0.25")
     fig.suptitle("Inferred temperature along the good zone", fontsize=13, fontweight="bold")
     fig.savefig("figures/temperature_map.png", dpi=300, bbox_inches="tight")
     plt.show()
