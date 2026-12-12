@@ -105,7 +105,7 @@ def axis_position(tp, ee, tt):
 
     a3.set_xlabel("Position along fiber (m)")
 
-    plt.savefig("figures/axis_position.png.png", dpi=300, bbox_inches="tight")
+    plt.savefig("figures/axis_position.png", dpi=300, bbox_inches="tight")
     plt.show()
     
     return is_valid

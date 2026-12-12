@@ -18,8 +18,9 @@ From the repository root:
 
 ```
 py -3 scripts/01_understand_data.py
-py -3 scripts/02_what_fiber_doing.py               # uses the cached shift, ~10 s
-py -3 scripts/02_what_fiber_doing.py --recompute   # full run, ~1.5 min
+py -3 scripts/02_what_fiber_doing.py --recompute   # first run: builds results/shift.npz
+py -3 scripts/02_what_fiber_doing.py               # later runs: reuses the cache
+
 ```
 
 | Script                          | Task   | Output                                                                                                              |
