@@ -5,10 +5,13 @@ import warnings
 import numpy as np
 from scipy.fft import irfft, next_fast_len, rfft
 
-from config import BLOCK, CACHE, MAX_SHIFT, MIN_USABLE_PER_TIME, POS_START, R_MIN
+from config import BLOCK, CACHE, GOOD, MAX_SHIFT, MIN_USABLE_PER_TIME, POS_START, R_MIN
 
-def estimate_shift_block(spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX_SHIFT) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    
+
+def estimate_shift_block(
+    spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX_SHIFT
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+
     spec = np.asarray(spec, dtype=np.float64)
     ref = np.asarray(ref, dtype=np.float64)
 
@@ -39,7 +42,7 @@ def estimate_shift_block(spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX
     # In the circular output, negative lags sit at the end of the array.
     # Keep lag 0, positive 1..max_shift, and negative -max_shift..-1.
     lag_cols = np.r_[0 : max_shift + 1, n_fft - max_shift : n_fft]
-    lag_values = np.r_[0 : max_shift + 1, -max_shift : 0].astype(np.int16)
+    lag_values = np.r_[0 : max_shift + 1, -max_shift:0].astype(np.int16)
     window = corr[:, lag_cols]
 
     # Best lag and its correlation for every instant.
@@ -58,10 +61,11 @@ def estimate_shift_block(spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX
 
     return shift, r_peak, r_zero, at_limit
 
+
 # ----------------------------------------------------------------- load / prepare
-def load_results(cache=CACHE):
-    """Load the cache and derive the quantities shared by all later stages."""
-    res = dict(np.load(cache))
+def prepare_results(res):
+    """Derive the quantities shared by the good-zone stages."""
+    res = dict(res)
 
     # Keep only estimates with a strong enough peak and not pinned at the edge.
     res["usable"] = (res["r_peak"] >= R_MIN) & ~res["at_limit"]
@@ -80,40 +84,113 @@ def load_results(cache=CACHE):
     return res
 
 
-def compute_shifts(tp, tt, ee, cache, good, block=BLOCK):
-    """Compute shift(t, z) from the trace cube and save the cache."""
+def load_results(cache=CACHE):
+    """Load the good-zone cache and derive the shared quantities."""
+    return prepare_results(dict(np.load(cache)))
+
+
+def load_full(cache):
+    """Load the full-fiber cache without collapsing it to a median shift."""
+    return dict(np.load(cache))
+
+
+def subset_good(res):
+    """Keep only the good-zone columns of a full-fiber result."""
+    good = res["good"]
+    out = dict(res)
+    for key in ("shift", "r_peak", "at_limit"):
+        out[key] = res[key][:, good]
+    out["position_m"] = res["position_m"][good]
+    out["valid_indices"] = res["valid_indices"][good]
+    out.pop("good", None)
+    return out
+
+
+def _ranges(mask):
+    """Return the contiguous True runs as [(start, end), ...]."""
+    idx = np.flatnonzero(mask)
+    if idx.size == 0:
+        return []
+    breaks = np.where(np.diff(idx) > 1)[0]
+    starts = np.r_[idx[0], idx[breaks + 1]]
+    ends = np.r_[idx[breaks], idx[-1]]
+    return list(zip(starts.tolist(), ends.tolist()))
+
+
+def _compute(tp, tt, ee, cache, ranges, block, **extra):
+    """Compute shift(t, z) for contiguous position ranges and save the cache."""
     t0 = time.time()
-    a, b = good
-
-    # The cold instant is the reference for the whole task.
     t_cold, t_warm = int(np.nanargmin(ee)), int(np.nanargmax(ee))
-
-    n_t, n_p = tp.shape[1], b - a + 1
-    # Reference: cold spectrum of every good-zone position, (n_freq, n_pos).
-    ref = np.asarray(tp[:, t_cold, a:b + 1], dtype=np.float64)
+    positions = (
+        np.concatenate([np.arange(a, b + 1) for a, b in ranges]).astype(np.int32)
+        if ranges
+        else np.array([], dtype=np.int32)
+    )
+    n_t, n_p = tp.shape[1], positions.size
 
     # Output matrices: one row per instant, one column per position.
     shift = np.full((n_t, n_p), np.nan, np.float32)
     r_peak = np.full_like(shift, np.nan)
     at_limit = np.zeros((n_t, n_p), bool)
 
-    for s in range(0, n_p, block):
-        e = min(s + block, n_p)
-        # Slice on the position axis, not fancy indexing: much faster in HDF5.
-        blk = np.asarray(tp[:, :, a + s:a + e], dtype=np.float32)
-        for k in range(e - s):
-            # blk[:, :, k].T -> (n_time, n_freq); ref[:, s+k] -> (n_freq,).
-            sft, rpk, _, lim = estimate_shift_block(blk[:, :, k].T, ref[:, s + k])
-            shift[:, s + k] = sft
-            r_peak[:, s + k] = rpk
-            at_limit[:, s + k] = lim
-        print(f"  {e:3d}/{n_p} positions", flush=True)
+    col = 0
+    for a, b in ranges:
+        # Reference: cold spectrum of every position in this range.
+        ref = np.asarray(tp[:, t_cold, a : b + 1], dtype=np.float64)
+        for s in range(a, b + 1, block):
+            e = min(s + block, b + 1)
+            # Slice on the position axis, not fancy indexing: much faster in HDF5.
+            blk = np.asarray(tp[:, :, s:e], dtype=np.float32)
+            for k in range(e - s):
+                # blk[:, :, k].T -> (n_time, n_freq); ref[:, s-a+k] -> (n_freq,).
+                sft, rpk, _, lim = estimate_shift_block(
+                    blk[:, :, k].T, ref[:, s - a + k]
+                )
+                shift[:, col + k] = sft
+                r_peak[:, col + k] = rpk
+                at_limit[:, col + k] = lim
+            col += e - s
+            print(f"  {col:4d}/{n_p} positions", flush=True)
 
     Path(cache).parent.mkdir(parents=True, exist_ok=True)
     # The cache contains the matrix, its axes, and the instants used as reference.
     np.savez_compressed(
-        cache, shift=shift, r_peak=r_peak, at_limit=at_limit,
-        times=tt, electrical=ee, position_m=(POS_START + np.arange(a, b + 1)).astype(np.float32),
-        t_cold=np.int32(t_cold), t_warm=np.int32(t_warm),
+        cache,
+        shift=shift,
+        r_peak=r_peak,
+        at_limit=at_limit,
+        times=tt,
+        electrical=ee,
+        position_m=(POS_START + positions).astype(np.float32),
+        valid_indices=positions,
+        t_cold=np.int32(t_cold),
+        t_warm=np.int32(t_warm),
+        **extra,
     )
     print(f"computed in {(time.time() - t0) / 60:.1f} min -> {cache}")
+
+
+def compute_shifts(tp, tt, ee, cache, good, block=BLOCK):
+    """Compute shift(t, z) for the good zone and save the cache."""
+    a, b = good
+    _compute(tp, tt, ee, cache, [(a, b)], block)
+
+
+def compute_shifts_full(tp, tt, ee, cache, block=BLOCK):
+    """Compute shift(t, z) for every position valid at the cold reference."""
+    t_cold = int(np.nanargmin(ee))
+    # Same validity rule as Task 1: constant or saturated at the cold instant.
+    vec = np.asarray(tp[:, t_cold, :], dtype=np.float32)
+    is_const = vec.std(axis=0) == 0
+    is_sat = (vec >= vec.max()).mean(axis=0) > 0.99
+    valid = ~(is_const | is_sat)
+
+    ranges = _ranges(valid)
+    saved = (
+        np.concatenate([np.arange(a, b + 1) for a, b in ranges])
+        if ranges
+        else np.array([], dtype=int)
+    )
+    good = (saved >= GOOD[0]) & (saved <= GOOD[1])
+    print(f"  valid positions: {valid.sum()} of {valid.size} | good: {good.sum()}")
+    _compute(tp, tt, ee, cache, ranges, block, good=good)

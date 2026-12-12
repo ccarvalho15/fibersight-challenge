@@ -4,6 +4,7 @@ from scipy import signal
 
 from config import DISPLAY_SHIFT, MAX_SHIFT, POS_START, ZONES
 
+
 def spectral_shift(cold, warm, max_shift=MAX_SHIFT):
     """Return (shift in bins, r at best shift, r at zero shift)."""
     x, y = cold - cold.mean(), warm - warm.mean()
@@ -25,21 +26,27 @@ def axis_frequency(tp, ee, is_valid):
     warm = tp[:, t_warm, :].astype(np.float64)
     n_positions = cold.shape[1]
 
-    pos = np.where(is_valid)[0] # trusted positions only
+    pos = np.where(is_valid)[0]  # trusted positions only
     res = np.array([spectral_shift(cold[:, p], warm[:, p]) for p in pos])
     shift, r_best, r_zero = res.T
 
     # Control: cold spectrum of p against the warm spectrum of ANOTHER position
-    ctrl = np.array([spectral_shift(cold[:, p], warm[:, pos[(i + 50) % len(pos)]])[1]
-                     for i, p in enumerate(pos)])
+    ctrl = np.array(
+        [
+            spectral_shift(cold[:, p], warm[:, pos[(i + 50) % len(pos)]])[1]
+            for i, p in enumerate(pos)
+        ]
+    )
 
     x_m = POS_START + pos
 
     # Summarise each zone; metrics as rows so the names fit without abbreviations.
     zones = []
-    for name, label in (("380-419", "near field"),
-                        ("522-1024", "good zone"),
-                        ("1025-2263", "far field")):
+    for name, label in (
+        ("380-419", "near field"),
+        ("522-1024", "good zone"),
+        ("1025-2263", "far field"),
+    ):
         lo, hi = ZONES[name]
         zones.append((f"{name} m", label, POS_START + lo, POS_START + hi))
     stats = []
@@ -49,22 +56,26 @@ def axis_frequency(tp, ee, is_valid):
             continue
         s, rr, cc = shift[m], r_best[m], ctrl[m]
         med = np.nanmedian(s)
-        stats.append({
-            "name": name,
-            "label": label,
-            "n": int(m.sum()),
-            "shift": med,
-            "within5": np.nanmean(np.abs(s - med) <= 5),
-            "within10": np.nanmean(np.abs(s - med) <= 10),
-            "r_best": np.nanmedian(rr),
-            "r_zero": np.nanmedian(r_zero[m]),
-            "r_ctrl": np.nanmedian(cc),
-            "pinned": np.nanmean(np.abs(np.abs(s) - MAX_SHIFT) <= 0.5),
-        })
+        stats.append(
+            {
+                "name": name,
+                "label": label,
+                "n": int(m.sum()),
+                "shift": med,
+                "within5": np.nanmean(np.abs(s - med) <= 5),
+                "within10": np.nanmean(np.abs(s - med) <= 10),
+                "r_best": np.nanmedian(rr),
+                "r_zero": np.nanmedian(r_zero[m]),
+                "r_ctrl": np.nanmedian(cc),
+                "pinned": np.nanmean(np.abs(np.abs(s) - MAX_SHIFT) <= 0.5),
+            }
+        )
 
     if stats:
         col = 13
-        print("\nCold -> warm spectral shift (positive = warm spectrum moved to higher bins)\n")
+        print(
+            "\nCold -> warm spectral shift (positive = warm spectrum moved to higher bins)\n"
+        )
         print(f"{'':29s}" + "".join(f"{z['name']:>{col}s}" for z in stats))
         print(f"{'':29s}" + "".join(f"{z['label']:>{col}s}" for z in stats))
         print()
@@ -82,10 +93,15 @@ def axis_frequency(tp, ee, is_valid):
             values = "".join(f"{z[key]:>{spec}}" for z in stats)
             print(f"{text:29s}{values}")
 
-        print('\n*   "Within" = distance to the zone median shift, not detection accuracy.')
-        print('**  "Control" = cold spectrum of a position vs the warm spectrum 50 positions ahead.')
-        print(f'*** "Pinned" = best lag on the +/-{MAX_SHIFT} search edge (true shift may lie outside).')
-
+        print(
+            '\n*   "Within" = distance to the zone median shift, not detection accuracy.'
+        )
+        print(
+            '**  "Control" = cold spectrum of a position vs the warm spectrum 50 positions ahead.'
+        )
+        print(
+            f'*** "Pinned" = best lag on the +/-{MAX_SHIFT} search edge (true shift may lie outside).'
+        )
 
     # FIGURE
     n = cold.shape[0]
@@ -123,23 +139,42 @@ def axis_frequency(tp, ee, is_valid):
     invalid_lo, invalid_hi = ZONES["420-521"]
     good_lo, good_hi = ZONES["522-1024"]
     far_lo, _ = ZONES["1025-2263"]
-    ax3.axvspan(POS_START + invalid_lo - 0.5, POS_START + invalid_hi + 0.5,
-                color="0.75", zorder=0,
-                label=f"invalid at cold ({POS_START + invalid_lo}-{POS_START + invalid_hi} m)")
-    mesh = ax3.pcolormesh(x_full, lags, C_full.T, shading="auto",
-                          cmap="viridis", vmin=0, vmax=0.5, zorder=1)
-    ax3.plot(x_full, lag_line, color="w", lw=0.8, zorder=2,
-             label="ridge (r ≥ 0.25)")
+    ax3.axvspan(
+        POS_START + invalid_lo - 0.5,
+        POS_START + invalid_hi + 0.5,
+        color="0.75",
+        zorder=0,
+        label=f"invalid at cold ({POS_START + invalid_lo}-{POS_START + invalid_hi} m)",
+    )
+    mesh = ax3.pcolormesh(
+        x_full,
+        lags,
+        C_full.T,
+        shading="auto",
+        cmap="viridis",
+        vmin=0,
+        vmax=0.5,
+        zorder=1,
+    )
+    ax3.plot(x_full, lag_line, color="w", lw=0.8, zorder=2, label="ridge (r ≥ 0.25)")
     ax3.axhline(0, color="w", ls=":", lw=0.7, zorder=2)
     # fronteiras das zonas
     ax3.axvline(POS_START + good_lo, color="w", ls="--", lw=0.7, zorder=2)
     ax3.axvline(POS_START + good_hi + 0.5, color="w", ls="--", lw=0.7, zorder=2)
-    ax3.text(POS_START + good_lo + 5, -194,
-             f"good zone ({POS_START + good_lo}-{POS_START + good_hi} m)",
-             color="w", fontsize=7)
-    ax3.text(POS_START + far_lo + 5, -194,
-             f"lower confidence ({POS_START + far_lo}-{POS_START + ZONES['1025-2263'][1]} m)",
-             color="w", fontsize=7)
+    ax3.text(
+        POS_START + good_lo + 5,
+        -194,
+        f"good zone ({POS_START + good_lo}-{POS_START + good_hi} m)",
+        color="w",
+        fontsize=7,
+    )
+    ax3.text(
+        POS_START + far_lo + 5,
+        -194,
+        f"lower confidence ({POS_START + far_lo}-{POS_START + ZONES['1025-2263'][1]} m)",
+        color="w",
+        fontsize=7,
+    )
     ax3.set_xlim(POS_START, POS_START + n_positions - 1)
     ax3.set_ylim(-DISPLAY_SHIFT, DISPLAY_SHIFT)
     ax3.set_xlabel("Position along fibre (m)")

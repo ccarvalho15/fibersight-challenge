@@ -18,15 +18,16 @@ From the repository root:
 
 ```
 py -3 scripts/01_understand_data.py
-py -3 scripts/02_what_fiber_doing.py --recompute   # first run: builds results/shift.npz
-py -3 scripts/02_what_fiber_doing.py               # later runs: reuses the cache
-
+py -3 scripts/02_what_fiber_doing.py --recompute          # first run: builds results/shift.npz
+py -3 scripts/02_what_fiber_doing.py                      # later runs: reuses the good-zone cache
+py -3 scripts/02_what_fiber_doing.py --full --recompute   # full-fiber screening: builds results/shift_full.npz
+py -3 scripts/02_what_fiber_doing.py --full               # later runs: reuses the full-fiber cache
 ```
 
 | Script                          | Task   | Output                                                                                                              |
 | ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
 | `01_understand_data.py`         | Task 1 | Prints the file inventory and per-axis checks; writes `axis_time.png`, `axis_position.png`, `axis_frequency_heatmap.png` to `figures/` |
-| `02_what_fiber_doing.py`        | Task 2 | Loads `results/shift.npz` by default or recomputes it with `--recompute`; prints Stages 2–5 and writes `figures/temperature_map.png` |
+| `02_what_fiber_doing.py`        | Task 2 | Loads `results/shift.npz` by default or recomputes it with `--recompute`; prints Stages 2–5 and writes `figures/temperature_map.png`. With `--full`, screens every valid position against the sensor before running the same Stages 2–5 on the good zone |
 
 In Task 1, the figures are saved as the script runs, but they are only displayed together at the end of the run; close the windows to finish the script. Task 2 writes `figures/temperature_map.png` at the end of Stage 5 and also displays it; close the window to finish the run.
 
@@ -266,7 +267,26 @@ The central block 672–921 m is the most stable (5.3–5.7 bins/°C, r ≥ 0.96
 
 These block differences are descriptive. The per-position sensitivities oscillate on a scale of ~10–20 m, and the 50 m blocks were chosen for display, not by a change-point test. The data support **one continuous sensing zone** with a slightly non-uniform response, not separate segments with different behaviour.
 
-### 3.5 What the sensor can and cannot tell
+### 3.5 Why the zones behave differently
+
+The four zones differ in what the spectra look like and in how well the shift can be measured. The table pairs the observed signature with the explanation I find most likely; the explanations are hypotheses, not measurements.
+
+| Zone | What the data show | Why I think it happens | How I would test it |
+| --- | --- | --- | --- |
+| 380–419 m | Contrast ~1.5; median shift −66.5 bins; 12.5% pinned at −75 | A launch or connector region, or a different fiber section. There is too little spectral structure to track, and the shift sits at the search edge | OTDR; inspect the connector and launch; repeat with a different launch |
+| 420–521 m | Saturated at the cold instant; retreats to 420–501 m at the warm instant | A strong reflection or a covered section driving the ADC to its limit. The retreat with temperature suggests the optical level itself changes with temperature | Raw ADC histogram; a known attenuator; connector inspection; compare the cold and warm saturation thresholds |
+| 522–1024 m | High contrast; +36 bins; r = 0.966 with the sensor; coherent across positions | A well-coupled, uniform sensing section | An independent temperature reference; controlled heating/cooling steps |
+| 1025–2263 m | r at the best shift ≈ control (0.173 vs 0.175); no coherent ridge; gradual transition | Lower SNR from attenuation, splices or bends, or a response that is not a pure translation (strain gradient, different fiber) | OTDR; signal amplitude vs position; the full-fiber shift over time |
+
+The near field and the invalid block may be the same physical feature seen in two ways. The near field ends at 419 m, immediately before a 102-position block that is saturated at the cold instant. A strong reflector or a bad launch would explain both the low contrast before it and the saturation inside it. The data cannot distinguish a bad connector from a genuinely different fiber, so I treat the near field as unmeasured rather than as a cold section.
+
+The good zone is the only section where the spectra have enough structure for the correlation to lock onto a shift, and where that shift is coherent across positions and tracks the sensor. That is consistent with a well-coupled section. The smooth 5.2–6.0 bins/°C variation along the zone could come from coating thickness, thermal coupling or local strain, but the per-position curves oscillate on a 10–20 m scale and the 50 m blocks were chosen for display. I therefore do not claim resolved sub-segments.
+
+The far field is not “cold”; it is unmeasured. Its correlation at the best shift is indistinguishable from the control, and the transition from the good zone is gradual. That is more consistent with a loss of SNR than with a sharp change of fiber, but a strain gradient or a different fiber section would also produce it. The full-fiber shift and an OTDR trace would separate these explanations.
+
+The practical consequence is that the zones differ mainly in signal quality, not necessarily in temperature. Only the good zone supports a temperature interpretation; the far field is not interpreted, and the invalid block is excluded. This is the distinction behind the trust map in section 2.4.
+
+### 3.6 What the sensor can and cannot tell
 
 The electrical sensor is a single point. It validates:
 
@@ -298,6 +318,25 @@ The +48 min lag is an apparent cross-correlation lag, not a calibrated thermal t
 - **The cold/warm pair is 11.4 h apart**, not a controlled step. Strain, drift or a change in the interrogation system may contribute to the +36 bins.
 - **The electrical sensor is a single point.** It can validate the temporal trend in Task 2, not the spatial distribution of temperature.
 - **The good/far boundary at 1024/1025 m is a choice.** The transition is gradual; Task 2 only covered the good zone, so the boundary is unchanged.
+
+## How I would test these
+
+The list above says where the result could be wrong. The table below says how I would find out. These are proposed tests, not results: they add no new numbers, so every result in this README stands as reported.
+
+| Uncertainty | How I would test it | What would change in the answer |
+| --- | --- | --- |
+| The 1 m position step | OTDR trace; splice and connector records; compare with the known fiber length | If the step is not 1 m, all positions in meters and the zone boundaries rescale |
+| The 420–521 m saturation | Raw ADC histogram; a known attenuator; inspect the connector and launch; compare the saturation threshold at cold and warm | A connector reflection would make the block a physical feature; an ADC gain setting could make it recoverable |
+| The missing frequency calibration | Ask for the interrogator's frequency axis or calibration certificate; apply a controlled temperature step and compare with the sensor | Bins become Hz and the inferred temperature becomes absolute instead of relative |
+| The `r ≥ 0.3` threshold and the 49% usable fraction at the warm peak | Build a null distribution by shuffling positions and/or times; sweep the threshold; bootstrap the median shift | If the median moves with the threshold, the warm estimate is mask-dependent; if it is stable, the mask is not driving it |
+| The +48 min lag | A controlled heating/cooling step with the sensor and the fiber side by side; fit the step response of both | If the lag disappears, it was sensor placement; if it remains, it is thermal inertia |
+| The 5.33 bins/°C sensitivity | Repeat with an independent temperature reference (several calibrated probes or a distributed sensor) and on another day | If the slope changes, recalibrate; if it is stable, it is a local apparent sensitivity |
+| Temperature versus strain | A strain-free reference fiber, two fibers with different coatings, or an independent Brillouin strain measurement | If strain is present, the pure-shift temperature interpretation fails and the shift must be decomposed |
+| The pure-shift model and the residual shape change | Fit a model with broadening and amplitude changes, or correlate in sub-bands; compare the residuals | If broadening dominates at high temperature, the peak position remains usable but the temperature resolution is limited |
+| The 50 m blocks and the 1024/1025 m boundary | A change-point test (e.g., PELT) with bootstrap; the full-fiber shift field with a moving window on r and on the within-±5 fraction | The data may support one continuous zone or resolved segments; a gradual transition would be reported as a boundary interval, not a line |
+| The 11.4 h cold/warm pair and the single-point sensor | Use the full time series (already done) and a controlled step; add several sensors or a distributed reference | Drift would be corrected; a spatially varying temperature would show that one point is not representative |
+
+The two tests that would change the interpretation most are a controlled temperature step (it separates lag, sensitivity and strain) and the full-fiber shift with a change-point test (it settles the 1024/1025 m boundary). Both are cheaper than repeating the 48 h acquisition.
 
 ## How I used AI tools
 
