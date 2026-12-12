@@ -4,12 +4,6 @@ from scipy import signal
 
 # variables
 POS_START = 380
-ZONES = {
-    "380-420":  (0, 40),
-    "420-521":  (40, 142),
-    "521-950":  (142, 570),
-    "950-2263": (570, 1884),
-}
 MAX_SHIFT = 75
 DISPLAY_SHIFT = 200
 
@@ -42,29 +36,57 @@ def axis_frequency(tp, ee, is_valid):
     ctrl = np.array([spectral_shift(cold[:, p], warm[:, pos[(i + 50) % len(pos)]])[1]
                      for i, p in enumerate(pos)])
 
-    print(f"median shift   : {np.nanmedian(shift):.0f} bins")
-    print(f"r without shift: {np.nanmedian(r_zero):.3f}")
-    print(f"r with shift   : {np.nanmedian(r_best):.3f}")
-    print(f"r control      : {np.nanmedian(ctrl):.3f}")
-
     x_m = POS_START + pos
-    print("\nPer zone:  n | median shift | ±5 | ±10 | median r | r>0.3 | at limit | r control")
-    for name, lo, hi in [("380–419", 380, 419),
-                         ("522–1024", 522, 1024),
-                         ("1025–2263", 1025, 2263)]:
+
+    # Summarise each zone; metrics as rows so the names fit without abbreviations.
+    zones = [("380-419 m", "near field", 380, 419),
+             ("522-1024 m", "good zone", 522, 1024),
+             ("1025-2263 m", "far field", 1025, 2263)]
+    stats = []
+    for name, label, lo, hi in zones:
         m = (x_m >= lo) & (x_m <= hi)
         if not m.any():
             continue
         s, rr, cc = shift[m], r_best[m], ctrl[m]
         med = np.nanmedian(s)
-        print(f"  {name:10s} {m.sum():4d} | {med:+7.1f} | "
-              f"{np.nanmean(np.abs(s - med) <= 5):6.1%} | "
-              f"{np.nanmean(np.abs(s - med) <= 10):6.1%} | "
-              f"{np.nanmedian(rr):.3f} | {np.nanmean(rr > 0.3):5.1%} | "
-              f"{np.nanmean(np.abs(np.abs(s) - MAX_SHIFT) <= 0.5):5.1%} | "
-              f"{np.nanmedian(cc):.3f}")
+        stats.append({
+            "name": name,
+            "label": label,
+            "n": int(m.sum()),
+            "shift": med,
+            "within5": np.nanmean(np.abs(s - med) <= 5),
+            "within10": np.nanmean(np.abs(s - med) <= 10),
+            "r_best": np.nanmedian(rr),
+            "r_zero": np.nanmedian(r_zero[m]),
+            "r_ctrl": np.nanmedian(cc),
+            "pinned": np.nanmean(np.abs(np.abs(s) - MAX_SHIFT) <= 0.5),
+        })
 
-    
+    if stats:
+        col = 13
+        print("\nCold -> warm spectral shift (positive = warm spectrum moved to higher bins)\n")
+        print(f"{'':29s}" + "".join(f"{z['name']:>{col}s}" for z in stats))
+        print(f"{'':29s}" + "".join(f"{z['label']:>{col}s}" for z in stats))
+        print()
+        rows = [
+            ("Valid positions", "n", "13d"),
+            ("Median shift (bins)", "shift", "+13.1f"),
+            ("Positions within +/-5 bins*", "within5", "13.1%"),
+            ("Positions within +/-10 bins*", "within10", "13.1%"),
+            ("Correlation at best shift", "r_best", "13.3f"),
+            ("Correlation at zero shift", "r_zero", "+13.3f"),
+            ("Control (wrong position)**", "r_ctrl", "13.3f"),
+            ("Pinned at +/-75 bins***", "pinned", "13.1%"),
+        ]
+        for text, key, spec in rows:
+            values = "".join(f"{z[key]:>{spec}}" for z in stats)
+            print(f"{text:29s}{values}")
+
+        print('\n*   "Within" = distance to the zone median shift, not detection accuracy.')
+        print('**  "Control" = cold spectrum of a position vs the warm spectrum 50 positions ahead.')
+        print('*** "Pinned" = best lag on the +/-75 search edge (true shift may lie outside).')
+
+
     # FIGURE
     n = cold.shape[0]
     lags_all = signal.correlation_lags(n, n)
@@ -85,7 +107,6 @@ def axis_frequency(tp, ee, is_valid):
     C_full = np.full((cold.shape[1], len(lags)), np.nan)
     C_full[pos] = C
     x_full = POS_START + np.arange(cold.shape[1])
-    x_valid = POS_START + pos
 
     # pico só dentro de ±75; o heatmap continua a mostrar ±200
     search = np.abs(lags) <= MAX_SHIFT
@@ -100,7 +121,7 @@ def axis_frequency(tp, ee, is_valid):
     fig2, ax3 = plt.subplots(figsize=(12, 5.5), layout="constrained")
     fig2.suptitle("Cold->warm cross-correlation surface", fontsize=13, fontweight="bold")
     ax3.axvspan(419.5, 521.5, color="0.75", zorder=0,
-                label="invalid at cold (420–521 m)")
+                label="invalid at cold (420-521 m)")
     mesh = ax3.pcolormesh(x_full, lags, C_full.T, shading="auto",
                           cmap="viridis", vmin=0, vmax=0.5, zorder=1)
     ax3.plot(x_full, lag_line, color="w", lw=0.8, zorder=2,

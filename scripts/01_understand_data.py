@@ -22,7 +22,7 @@ def show_information(name, obj):
     print(f"  chunks:      {obj.chunks}")  # how the data is split internally into blocks
     print(f"  compression: {obj.compression}")  # compression algorithm, if any
     print(f"  attributes:  {dict(obj.attrs)}")  # attributes
-    
+
     limit = 5  # maximum number of values to read per dimension
     slices = []  # one slice per dimension
     for size in obj.shape:
@@ -46,21 +46,28 @@ def main():
     with h5py.File(PATH, "r") as f:  
         title("STRUCTURE")
         f.visititems(show_information)  # walk all groups and datasets
-            
+
         tp = f["Trace/POINTS_380:2264"] # considering (axis 0, axis 1, axis 2)
         tt = f["Trace/Timestamps"][0, :]
         et = f["Electrical/Timestamps"][0, :]
         ee = f["Electrical/Electrical"][0, :]
-        
+
+        t_cold, t_warm = int(np.nanargmin(ee)), int(np.nanargmax(ee))
+        fmt = lambda t: pd.to_datetime(tt[t], unit='s', utc=True).tz_convert('Europe/Lisbon').strftime("%Y-%m-%d %H:%M")
+        title("COLD / WARM INSTANTS")
+        print(f"cold: {fmt(t_cold)}  {ee[t_cold]:.2f} units of temperature")
+        print(f"warm: {fmt(t_warm)}  {ee[t_warm]:.2f} units of temperature")
+        print(f"delta T: {ee[t_warm] - ee[t_cold]:.2f} units of temperature | separation: {(tt[t_warm] - tt[t_cold]) / 3600:.1f} h")
+
         title("AXIS 1 :: TIME")
         axis_time(tp, tt, et)
-        
+
         title("AXIS 2 :: POSITION")
-        is_valid = axis_position(tp, ee)
-        
+        is_valid = axis_position(tp, ee, tt)
+
         title("AXIS 0 :: FREQUENCY")
         axis_frequency(tp, ee, is_valid)
-        
-            
+
+
 if __name__ == "__main__": 
     main()

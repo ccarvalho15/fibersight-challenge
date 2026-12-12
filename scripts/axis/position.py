@@ -1,5 +1,6 @@
 from matplotlib import pyplot as plt
 import numpy as np  # for numerical operations on arrays
+import pandas as pd
 from scipy.stats import pearsonr
 from itertools import groupby
 
@@ -10,7 +11,7 @@ ZONES = {
     "380-419":  (0, 39),
     "420-521":  (40, 141),
     "522-1024":  (142, 644),
-    "1025-2263": (645, 1884),
+    "1025-2263": (645, 1883),
 }
 WARM_EDGE = 502  # first position valid at warm but saturated at cold
 
@@ -32,7 +33,7 @@ def median_corr(data, lag):
     return float(np.nanmedian(r))
     
     
-def axis_position(tp, ee):
+def axis_position(tp, ee, tt):
     idx = int(np.nanargmin(ee))  # minimum instant of electrical signal
     vec = tp[:, idx, :].astype(np.float32)  # (axis 0, axis 2)
 
@@ -70,16 +71,17 @@ def axis_position(tp, ee):
     pos = POS_START + np.arange(len(is_valid))
     fig, (a1, a2, a3) = plt.subplots(3, 1, figsize=(13, 9), sharex=True, layout="constrained")
     fig.suptitle("Axis 2 - Position: signal quality and invalid zones", fontsize=13, fontweight="bold")
-    fig.text(0.5, 0.965, "Cold: 2026-09-19 07:15 (18.57 °C)", fontsize=10, ha="center", va="top")
+    t = pd.to_datetime(tt[idx], unit="s", utc=True).tz_convert("Europe/Lisbon").strftime("%Y-%m-%d %H:%M")
+    fig.text(0.5, 0.965, f"Cold: {t} ({ee[idx]:.2f} °C)", fontsize=10, ha="center", va="top")
     a1.plot(pos, vec.mean(axis=0), lw=0.7)
     a1.set_ylabel("Mean level (a.u.)")
     a1.set_title("Mean over frequency", fontsize=8.5, loc="left", fontstyle="italic")
     
     a2.plot(pos, vec.std(axis=0), lw=0.7, color="tab:orange")
     a2.set_ylabel("Std over frequency (a.u.)")
-    a2.set_title("Spectral contrast (std over 502 frequency bins)", fontsize=8.5, loc="left", fontstyle="italic")
+    a2.set_title(f"Spectral contrast (std over {vec.shape[0]} frequency bins)", fontsize=8.5, loc="left", fontstyle="italic")
     
-    a3.plot(pos, is_sat * 100, lw=0.7, color="tab:red")
+    a3.plot(pos, (vec >= vec.max()).mean(axis=0) * 100, lw=0.7, color="tab:red")
     a3.set_ylabel("Fraction of bins at global max (%)")
     a3.set_title("Saturation flag (> 99% of bins at global maximum)", fontsize=8.5, loc="left", fontstyle="italic")
 
