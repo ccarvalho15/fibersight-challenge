@@ -119,7 +119,7 @@ def axis_frequency(tp, ee, is_valid):
 
     # ---------------------------------------------------------------- figura 2: heatmap
     fig2, ax3 = plt.subplots(figsize=(12, 5.5), layout="constrained")
-    fig2.suptitle("Cold->warm cross-correlation surface", fontsize=13, fontweight="bold")
+    fig2.suptitle("Cold-warm cross-correlation surface", fontsize=13, fontweight="bold")
     ax3.axvspan(419.5, 521.5, color="0.75", zorder=0,
                 label="invalid at cold (420-521 m)")
     mesh = ax3.pcolormesh(x_full, lags, C_full.T, shading="auto",

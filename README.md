@@ -33,22 +33,24 @@ From the repository root:
 
 ```
 py -3 scripts/01_understand_data.py
-py -3 scripts/02_what_fiber_doing.py          # quick low-resolution check
-py -3 scripts/02_what_fiber_doing.py --full   # full run, ~1.5 min
+py -3 scripts/02_what_fiber_doing.py               # quick low-resolution check
+py -3 scripts/02_what_fiber_doing.py --recompute   # full run, ~1.5 min
+py -3 scripts/03_task2_temperature_map.py          # writes the Task 2 map
 ```
 
-| Script                   | Task   | Output                                                                                                                                                                                                 |
-| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `01_understand_data.py`  | Task 1 | Prints the file inventory and per-axis checks; writes `axis_time.png`, `axis_position.png`, `axis_frequency_heatmap.png` to `figures/`                                                                 |
-| `02_what_fiber_doing.py` | Task 2 | Quick check by default; `--full` writes `results/shift.npz` and `task2_shift_heatmap.png`, `task2_shift_vs_temperature.png`, `task2_spatial_response.png` to `figures/`                                 |
+| Script                          | Task   | Output                                                                                                              |
+| ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
+| `01_understand_data.py`         | Task 1 | Prints the file inventory and per-axis checks; writes `axis_time.png`, `axis_position.png`, `axis_frequency_heatmap.png` to `figures/` |
+| `02_what_fiber_doing.py`        | Task 2 | Quick check by default; `--recompute` writes `results/shift.npz` (~1.5 min)                                          |
+| `03_task2_temperature_map.py`   | Task 2 | Reads the cache and writes `figures/task2_temperature_map.png`                                                       |
 
-In Task 1, the figures are saved as the script runs, but they are only displayed together at the end of the run; close the windows to finish the script. Task 2 saves its figures without opening any window, so it can run unattended.
+In Task 1, the figures are saved as the script runs, but they are only displayed together at the end of the run; close the windows to finish the script. Task 2 writes no figures during `02`; the map is saved by `03` without opening any window, so both can run unattended.
 
 ### 1.4 Repository layout
 
 ```
 data/       raw HDF5 file (not versioned)
-scripts/    01_understand_data.py, 02_what_fiber_doing.py
+scripts/    01_understand_data.py, 02_what_fiber_doing.py, 03_task2_temperature_map.py
 figures/    generated figures
 results/    generated arrays (not versioned)
 ```
@@ -228,46 +230,36 @@ The table summarizes how each part of the data is used and why. The time axis is
 
 ## 3. Task 2 – What is the fiber doing?
 
-Task 2 estimates the spectral shift of every position in the good zone at every instant, then reduces the resulting `shift(t, z)` field to three views: the space-time heatmap, the good-zone median against the electrical sensor, and the per-position response along the fiber.
+Task 2 estimates the spectral shift of every position in the good zone at every instant and converts it to an inferred temperature. The single figure shows that field over the 48 h record; the text below summarises the response against the sensor, the spatial coherence and the limits of the pure-shift model.
 
 ### 3.1 Method
 
 For every position in 522–1024 m (503 positions) and every instant (3041 samples, ~57 s), the current spectrum was cross-correlated with the **cold spectrum of the same position** (2026-09-19 07:15:31, 18.57 °C). The search window was $\pm$ 75 bins, the same as in Task 1. The normalized cross-correlation (Pearson r at each lag) was computed by FFT; the lag of its maximum is `shift(t, z)` and the correlation at that lag is `r(t, z)`. Lag 0 means no shift; positive means the current spectral features sit at higher bin indices than the cold reference.
 
-An estimate is used only when `r ≥ 0.3` and the shift is not pinned at the $\pm$ 75 boundary. The threshold is heuristic, not a significance test. The full run takes about 1.5 min and writes `results/shift.npz` with `shift`, `r_peak`, `r_zero`, the masks, the median series and the axes.
+An estimate is used only when `r ≥ 0.3` and the shift is not pinned at the $\pm$ 75 boundary. The threshold is heuristic, not a significance test. The full run takes about 1.5 min and writes `results/shift.npz` with the shift field, `r_peak`, the at-limit mask, the sensor series, the time and position axes, and the cold/warm indices.
 
 **Sanity checks.** A low-resolution pass (52 positions × 307 times) was run first: cold 0 bins / r = 1.000, warm +37 bins / r = 0.286. The full run reproduces the cold check and gives **cold 0 bins / r = 1.000** and **warm +36.0 bins / median r = 0.298**, matching Task 1. The median number of usable positions is 465 of 503 per instant (minimum 219, near the warm maximum); 86.0% of all position-time estimates pass the mask; only 0.02% sit at the $\pm$ 75 limit. All 503 positions have at least 200 usable instants except 522 m (85), which is treated as an edge.
 
-### 3.2 Shift over time and along the fiber
+### 3.2 Inferred temperature over time and along the fiber
 
 <p align="center">
-    <img src="figures/task2_shift_heatmap.png" alt="Temperature, spectral shift and correlation over 48 h in the good zone" width="950" />
+    <img src="figures/task2_temperature_map.png" alt="Inferred temperature along the good zone over 48 h" width="950" />
 </p>
-<p align="center"><em>Figure 4 — Task 2. Top: electrical sensor (°C inferred). Middle: shift relative to the cold spectrum of the same position; 0 = cold reference, +36 = warm expected. Bottom: Pearson r at the best lag. Grey dotted lines mark the cold and warm instants. The pale bands in the middle panel are intermediate shifts during the transitions, not missing data.</em></p>
+<p align="center"><em>Figure 4 — Task 2. Top: electrical sensor (°C inferred). Bottom: temperature inferred from the spectral shift as T_cold + shift / (5.33 bins/°C). All estimates are shown; a 9-position median is applied only for display. Dashed lines mark the cold reference and warm peak.</em></p>
 
-The good zone moves as one block. At the cold reference the shift is 0 across the whole segment; during the two warm afternoons the median rises to +36 bins and the whole segment moves together. The two diurnal cycles repeat with the same shape, and no position stays behind or jumps independently. The transitions take a few hours and the field is smooth in both time and position.
+The good zone moves as one block. At the cold reference the inferred temperature equals the sensor value by construction; during the two warm afternoons the median shift reaches +36 bins, about +6.8 °C, and the whole segment moves together. The two diurnal cycles repeat with the same shape, and no position stays behind or jumps independently. The transitions take a few hours and the field is smooth in both time and position.
 
-The quality panel shows the limit of the pure-shift model. `r` is 1 at the reference (by construction), 0.67 at the first cold minimum (18.6 °C), and 0.30 at the warm maximum. Among usable estimates the overall median is 0.46. The per-instant median `r` decreases with temperature (r = −0.93 against the sensor): shifting the cold spectrum reproduces the **position** of the spectral features very well, but only part of their **shape**, and the mismatch grows as the temperature moves away from the reference.
+The correlation at the best shift sets the limit of the pure-shift model. It is 1 at the reference (by construction), 0.67 at the first cold minimum (18.6 °C), and 0.30 at the warm maximum; among usable estimates the overall median is 0.46. The per-instant median `r` decreases with temperature (r = −0.93 against the sensor): shifting the cold spectrum reproduces the **position** of the spectral features very well, but only part of their **shape**, and the mismatch grows as the temperature moves away from the reference.
 
-The mask is not driving the +36 result. At the warm maximum it keeps 245 of 503 positions (49%), yet the median shift there is still +36 bins; over all positions it is also +36 bins. A low `r` at the warm extreme means the spectrum has changed shape relative to the cold reference, not that the shift is wrong. Shifts are censored only when they reach $\pm$ 75 bins.
+The map shows all estimates, but the quantitative medians use only `r ≥ 0.3` and exclude shifts pinned at ±75 bins. The mask is not driving the +36 result. At the warm maximum it keeps 245 of 503 positions (49%), yet the median shift there is still +36 bins; over all positions it is also +36 bins. A low `r` at the warm extreme means the spectrum has changed shape relative to the cold reference, not that the shift is wrong. Shifts are censored only when they reach ±75 bins.
 
 ### 3.3 Comparison with the temperature sensor
 
-<p align="center">
-    <img src="figures/task2_shift_vs_temperature.png" alt="Good-zone median shift versus electrical sensor" width="950" />
-</p>
-<p align="center"><em>Figure 5 — Task 2. Left: good-zone median shift and electrical sensor over time. Right: median shift vs sensor, coloured by hours since start, with the linear fit. Fit: 5.33 bins/°C; r = 0.966; apparent lag +48 min.</em></p>
-
-The median shift follows the sensor over both cycles: **r = 0.966** (n = 3041), slope **5.33 bins/°C**, apparent lag **+48 min** (cross-correlation within $\pm$ 2 h; positive means the shift lags the sensor). The two days overlap in the scatter, so the response is repeatable; the residual spread around the fit is ~3 bins (std), and the scatter shows a narrow hysteresis loop rather than a single-valued curve.
+The median shift follows the sensor over both cycles: **r = 0.966** (n = 3041), slope **5.33 bins/°C**, apparent lag **+48 min** (cross-correlation within $\pm$ 2 h; positive means the shift lags the sensor). The two days overlap, so the response is repeatable; the residual spread around the fit is ~3 bins (std), and the two days form a narrow hysteresis loop rather than a single-valued curve.
 
 The sensitivity is consistent with the cold/warm pair: 36 bins / 6.86 °C = 5.25 bins/°C, versus 5.33 bins/°C from the full record. The lag is **apparent**: the fiber/cable may respond more slowly than the electrical sensor, the sensor may be closer to the heat source, or both. The data cannot separate these effects.
 
 ### 3.4 Segments that behave differently
-
-<p align="center">
-    <img src="figures/task2_spatial_response.png" alt="Per-position sensitivity, correlation and lag along the good zone" width="950" />
-</p>
-<p align="center"><em>Figure 6 — Task 2. Per-position sensitivity, correlation with temperature and lag along the good zone. Thin lines: individual positions; thick lines: 31 m rolling median.</em></p>
 
 Each position was fitted with `shift(t, z) = a(z)·T(t) + b(z)` on its usable instants, and its lag against the sensor was estimated by cross-correlation. The response is spatially coherent: the block-median correlation with temperature is 0.94–0.97 in all full 50 m blocks, and the block-median lag stays within 44–61 min. The sensitivity varies smoothly around 5.2 bins/°C:
 
@@ -287,7 +279,7 @@ Each position was fitted with `shift(t, z) = a(z)·T(t) + b(z)` on its usable in
 
 The central block 672–921 m is the most stable (5.3–5.7 bins/°C, r ≥ 0.96). The 972–1021 m block has the lowest sensitivity (4.30); the 572–621 m block is slightly higher (4.36) but has the longest lag (+61 min). The last three positions (1022–1024 m) are an edge effect (3.12 bins/°C, r = 0.78) and should not be interpreted. The 522–571 m median uses 49 positions, because 522 m has only 85 usable instants.
 
-These block differences are descriptive. The per-position curves oscillate on a scale of ~10–20 m, and the 50 m blocks were chosen for display, not by a change-point test. The data support **one continuous sensing zone** with a slightly non-uniform response, not separate segments with different behaviour.
+These block differences are descriptive. The per-position sensitivities oscillate on a scale of ~10–20 m, and the 50 m blocks were chosen for display, not by a change-point test. The data support **one continuous sensing zone** with a slightly non-uniform response, not separate segments with different behaviour.
 
 ### 3.5 What the sensor can and cannot tell
 
@@ -346,7 +338,8 @@ Reproduction from the repository root:
 
 ```
 py -3 scripts/01_understand_data.py
-py -3 scripts/02_what_fiber_doing.py --full
+py -3 scripts/02_what_fiber_doing.py --recompute
+py -3 scripts/03_task2_temperature_map.py
 ```
 
-The full run regenerates `results/shift.npz` (11.7 MB, not versioned) with `shift`, `r_peak`, `r_zero`, `at_limit`, `usable`, `shift_med`, `n_usable`, `times`, `positions`, `position_m`, `electrical`, `t_cold` and `t_warm`, plus the three Task 2 figures.
+The full run regenerates `results/shift.npz` (11.7 MB, not versioned) with `shift`, `r_peak`, `at_limit`, `times`, `position_m`, `electrical`, `t_cold` and `t_warm`; `03_task2_temperature_map.py` then writes `figures/task2_temperature_map.png`.
