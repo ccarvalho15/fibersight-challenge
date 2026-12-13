@@ -1,66 +1,66 @@
-# FiberSight challenge
+# Desafio FiberSight
 
-Analysis of a distributed fiber-sensing data cube (frequency $\times$ time $\times$ position) recorded over 48 hours, together with an electrical (temperature-like) sensor.
+Análise de um cubo de dados de sensoriamento distribuído por fibra (frequência $\times$ tempo $\times$ posição) registado durante 48 horas, juntamente com um sensor elétrico (do tipo temperatura).
 
-**Main result.** In the 522-1024 m zone the spectra shift by +36 bins between the coldest and warmest instants, and the shift follows the electrical sensor. Only this zone has a coherent response; the other bands are screened in [section 3.4](#34-differences-along-the-fiber) and are not used for temperature.
+**Resultado principal.** Na zona 522-1024 m os espectros sofrem um shift de +36 bins entre os instantes mais frio e mais quente, e o shift acompanha o sensor elétrico. Só esta zona tem uma resposta coerente; as restantes bandas são rastreadas na [secção 3.4](#34-diferenças-ao-longo-da-fibra) e não são usadas para temperatura.
 
-## 1. How to run
+## 1. Como executar
 
-**Requirements:** Python 3.13 with `h5py`, `numpy`, `scipy`, `pandas` and `matplotlib`.
+**Requisitos:** Python 3.13 com `h5py`, `numpy`, `scipy`, `pandas` e `matplotlib`.
 
-**Data:** place `challenge_main.hdf5` in `data/` (it is excluded by `.gitignore`).
+**Dados:** colocar `challenge_main.hdf5` em `data/` (está excluído pelo `.gitignore`).
 
-**Commands** (from the repository root):
+**Comandos** (a partir da raiz do repositório):
 
 ```
 py -3 scripts/01_understand_data.py
-py -3 scripts/02_what_fiber_doing.py --recompute        # first run: builds results
-py -3 scripts/02_what_fiber_doing.py                    # later runs: uses the cache
-py -3 scripts/02_what_fiber_doing.py --full --recompute # whole fiber: builds results
-py -3 scripts/02_what_fiber_doing.py --full             # later runs: uses the full cache
+py -3 scripts/02_what_fiber_doing.py --recompute        # primeira execução: cria os resultados
+py -3 scripts/02_what_fiber_doing.py                    # execuções seguintes: usa a cache
+py -3 scripts/02_what_fiber_doing.py --full --recompute # fibra completa: cria os resultados
+py -3 scripts/02_what_fiber_doing.py --full             # execuções seguintes: usa a cache completa
 ```
 
-| Script                   | Task   | What it does                                                                                                                                            |
+| Script                   | Tarefa | O que faz                                                                                                                                            |
 | ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `01_understand_data.py`  | Task 1 | Prints the file inventory and per-axis checks. Saves `axis_time.png`, `axis_position.png` and `axis_frequency_heatmap.png` in `figures/`.               |
-| `02_what_fiber_doing.py` | Task 2 | Computes or loads the shift, prints stages 2 to 5 and saves `figures/temperature_map.png`. With `--full`, it screens every valid position (building or loading `results/shift_full.npz`) and then runs stages 2 to 5 on the good zone. |
+| `01_understand_data.py`  | Tarefa 1 | Imprime o inventário do ficheiro e as verificações por eixo. Guarda `axis_time.png`, `axis_position.png` e `axis_frequency_heatmap.png` em `figures/`.               |
+| `02_what_fiber_doing.py` | Tarefa 2 | Calcula ou carrega o shift, imprime as etapas 2 a 5 e guarda `figures/temperature_map.png`. Com `--full`, rastreia todas as posições válidas (criando ou carregando `results/shift_full.npz`) e depois executa as etapas 2 a 5 na boa zona. |
 
-**Layout**
+**Estrutura**
 
 ```
-data/       raw HDF5 file (not versioned)
+data/       ficheiro HDF5 em bruto (não versionado)
 scripts/    01_understand_data.py, 02_what_fiber_doing.py, config.py
-            axis/ (Task 1 modules), fiber/ (Task 2 modules)
-figures/    generated figures
-results/    generated arrays (not versioned)
+            axis/ (módulos da Tarefa 1), fiber/ (módulos da Tarefa 2)
+figures/    figuras geradas
+results/    arrays gerados (não versionados)
 ```
 
 ---
 
-## 2. Task 1 - Understanding the data
+## 2. Tarefa 1: compreender os dados
 
-### 2.1 File structure
+### 2.1 Estrutura do ficheiro
 
-The root group has **no attributes**, so the file provides no file-level metadata (units, sampling rate, start time, calibration, acquisition configuration). The only metadata is a `status` attribute on three of the four datasets.
+O grupo raiz **não tem atributos**, pelo que o ficheiro não fornece metadados ao nível do ficheiro (unidades, frequência de amostragem, hora de início, calibração, configuração de aquisição). Os únicos metadados são um atributo `status` em três dos quatro datasets.
 
-| Dataset                 | Shape               | Dtype     | Chunks          | Compression | Status      | Content                                                                          |
+| Dataset                 | Forma               | Tipo      | Chunks          | Compressão | Estado      | Conteúdo                                                                          |
 | ----------------------- | ------------------- | --------- | --------------- | ----------- | ----------- | -------------------------------------------------------------------------------- |
-| `Electrical/Electrical` | `(1, 3041)`         | `float32` | `(1, 1024)`     | None        | None        | One value per instant; most likely temperature in °C <ins>(units inferred)</ins> |
-| `Electrical/Timestamps` | `(1, 3041)`         | `float64` | `(1, 1024)`     | None        | `streaming` | One timestamp per instant                                                        |
-| `Trace/POINTS_380:2264` | `(502, 3041, 1884)` | `float32` | `(16, 32, 157)` | None        | `completed` | 3-axis data cube (see [section 2.2](#22-axes-of-the-data-cube))                  |
-| `Trace/Timestamps`      | `(1, 3041)`         | `float64` | `(1, 1024)`     | None        | `completed` | One timestamp per instant; same time base as `Electrical/Timestamps`             |
+| `Electrical/Electrical` | `(1, 3041)`         | `float32` | `(1, 1024)`     | Nenhuma     | Nenhum      | Um valor por instante; muito provavelmente temperatura em °C <ins>(unidades inferidas)</ins> |
+| `Electrical/Timestamps` | `(1, 3041)`         | `float64` | `(1, 1024)`     | Nenhuma     | `streaming` | Um timestamp por instante                                                        |
+| `Trace/POINTS_380:2264` | `(502, 3041, 1884)` | `float32` | `(16, 32, 157)` | Nenhuma     | `completed` | Cubo de dados com 3 eixos (ver [secção 2.2](#22-eixos-do-cubo-de-dados))                  |
+| `Trace/Timestamps`      | `(1, 3041)`         | `float64` | `(1, 1024)`     | Nenhuma     | `completed` | Um timestamp por instante; mesma base temporal que `Electrical/Timestamps`             |
 
-`Electrical/Timestamps` has status `streaming`, so the acquisition may still have been running when the file was written. The series is nevertheless complete: 3041 values, no NaNs, range from 18.57 to 25.43, consistent with °C. Its time base is identical to `Trace/Timestamps` ([section 2.2.2](#222-axis-1--time)).
+O `Electrical/Timestamps` está marcado com o estado `streaming`, pelo que a aquisição ainda podia estar a decorrer quando o ficheiro foi escrito. A série está, no entanto, completa: 3041 valores, sem NaNs, entre 18.57 e 25.43, consistente com °C. A sua base temporal é idêntica à de `Trace/Timestamps` ([secção 2.2.2](#222-eixo-1-tempo)).
 
-The _corner_ is a small block read from the start of every dimension (up to 5 values per axis), a quick preview of values and layout.
+O _canto_ é um pequeno bloco lido do início de cada dimensão (até 5 valores por eixo), uma pré-visualização rápida dos valores e da organização.
 
-| Dataset                 | First 5 elements                                                                         | Interpretation                                                                                |
+| Dataset                 | Primeiros 5 elementos                                                                         | Interpretação                                                                                |
 | ----------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `Electrical/Electrical` | `22.45`, `22.45`, `22.49`, `22.66`, `22.35`                                              | Consistent with temperature in °C (<ins>inferred</ins>)                                       |
-| `Trace/POINTS_380:2264` | `71.5`, `72.25`, `71.0`, `71.75`, `71.0`                                                 | Roughly constant level (~71) with small noise; units not stored. A corner, not representative |
-| `*/Timestamps`          | `1.78968603e+09`, `1.78968608e+09`, `1.78968614e+09`, `1.78968620e+09`, `1.78968626e+09` | Unix epoch seconds                                                                            |
+| `Electrical/Electrical` | `22.45`, `22.45`, `22.49`, `22.66`, `22.35`                                              | Consistente com temperatura em °C (<ins>inferido</ins>)                                       |
+| `Trace/POINTS_380:2264` | `71.5`, `72.25`, `71.0`, `71.75`, `71.0`                                                 | Nível aproximadamente constante (~71) com pouco ruído; unidades não guardadas. É um canto, não é representativo |
+| `*/Timestamps`          | `1.78968603e+09`, `1.78968608e+09`, `1.78968614e+09`, `1.78968620e+09`, `1.78968626e+09` | Segundos desde a época Unix                                                                            |
 
-The `Timestamps` values are `float64` numbers of the order of `1.79e9`, interpreted as Unix epoch time in **seconds**. They are converted with `pandas` and shown in `Europe/Lisbon` time (display only):
+Os valores de `Timestamps` são números `float64` da ordem de `1.79e9`, interpretados como tempo Unix epoch em **segundos**. São convertidos com `pandas` e apresentados em hora de `Europe/Lisbon` (apenas para visualização):
 
 ```python
 import pandas as pd
@@ -71,159 +71,159 @@ if name.endswith("Timestamps"):
     print("  corner:", dates.strftime("%Y-%m-%d %H:%M:%S").tolist())
 ```
 
-| Sample | Unix epoch       | Datetime (Europe/Lisbon) |
-| ------ | ---------------- | ------------------------ |
-| 1      | `1.78968603e+09` | `2026-09-18 00:00:27`    |
-| 2      | `1.78968608e+09` | `2026-09-18 00:01:24`    |
-| 3      | `1.78968614e+09` | `2026-09-18 00:02:21`    |
-| 4      | `1.78968620e+09` | `2026-09-18 00:03:18`    |
-| 5      | `1.78968626e+09` | `2026-09-18 00:04:15`    |
+| Amostra | Época Unix       | Data e hora (Europe/Lisbon) |
+| ------- | ---------------- | --------------------------- |
+| 1       | `1.78968603e+09` | `2026-09-18 00:00:27`       |
+| 2       | `1.78968608e+09` | `2026-09-18 00:01:24`       |
+| 3       | `1.78968614e+09` | `2026-09-18 00:02:21`       |
+| 4       | `1.78968620e+09` | `2026-09-18 00:03:18`       |
+| 5       | `1.78968626e+09` | `2026-09-18 00:04:15`       |
 
 ---
 
-### 2.2 Axes of the data cube
+### 2.2 Eixos do cubo de dados
 
-| Axis | Size | Meaning                                    | Status                                                                     |
-| ---- | ---- | ------------------------------------------ | -------------------------------------------------------------------------- |
-| 0    | 502  | Frequency (spectral bins)                  | Inferred by elimination; confirmed in the good zone ([section 2.2.1](#221-axis-0--frequency))        |
-| 1    | 3041 | Time                                       | Verified: same length as both `Timestamps` vectors                         |
-| 2    | 1884 | Position, 380-2263 m                       | Range verified from the dataset name; the 1 m step is inferred             |
+| Eixo | Tamanho | Significado                                    | Estado                                                                     |
+| ---- | ------- | ---------------------------------------------- | -------------------------------------------------------------------------- |
+| 0    | 502     | Frequência (bins espectrais)                   | Inferido por eliminação; confirmado na boa zona ([secção 2.2.1](#221-eixo-0-frequência))        |
+| 1    | 3041    | Tempo                                          | Verificado: mesmo comprimento que ambos os vetores `Timestamps`                         |
+| 2    | 1884    | Posição, 380-2263 m                            | Intervalo verificado a partir do nome do dataset; o passo de 1 m é inferido             |
 
-#### 2.2.1 Axis 0 - Frequency
+#### 2.2.1 Eixo 0: frequência
 
-Each position has a 502-sample spectrum, and the spectrum shifts along this axis when the environment changes. To measure the shift, the warm spectrum of each position (2026-09-19 18:39, 25.43 °C) was correlated with its own cold spectrum (2026-09-19 07:15, 18.57 °C). The search window is $\pm$ 75 bins. A positive shift means the warm features sit at higher bins.
-
-<p align="center">
-    <img src="figures/axis_frequency_heatmap.png" alt="Cold-to-warm correlation surface; ridge at +36 bins in 522-1024 m" width="900" />
-</p>
-<p align="center"><em>Figure 1 — Cold-to-warm cross-correlation surface.</em></p>
-
-**Result.** In 522-1024 m the median shift is **+36 bins**, and the positions agree with each other: 64% are within $\pm$ 5 bins of the median (by chance only 7.3% would be). Two controls support this:
-
-- The correlation at zero shift is near zero (−0.010).
-- Correlating a position with the warm spectrum of a *different* position gives 0.150, against 0.298 for the real peak.
-
-So the match comes from each position's own spectral pattern moving, not from a general cold/warm resemblance.
-
-The other zones do not give a usable shift:
-
-- **Near field (380-419 m):** the spectrum is almost flat, 12.5% of the cold/warm-pair estimates sit at the $\pm$ 75 edge, and the sign is opposite to the good zone. Not used.
-- **Far field (1025 m onwards):** the correlation at the best shift (0.173) equals the control (0.175), so the best lag is essentially random. Not interpreted.
-
-**Units.** No frequency calibration is stored, so shifts are in bins, not Hz. The cold/warm pair gives $$36 \: \text{bins} \: / \: 6.86 \text{°C} = 5.25 \: \text{bins/°C}$$
-Task 2 refines this to 5.33 bins/°C.
-
-#### 2.2.2 Axis 1 - Time
-
-The output of `axis_time` shows that the timestamps are strictly increasing and contain no duplicates (3041 unique values out of 3041). There are no NaNs in `Trace/Timestamps` or `Electrical/Timestamps`, and the two time bases are identical. The length of cube axis 1 equals the number of timestamps, and there are no gaps (no interval greater than 1.5 times the median of 57 s).
-
-| Interval min | Interval median | Interval mean | Interval max | Interval std | Start (Europe/Lisbon)        | End (Europe/Lisbon)          | Duration |
-| ------------ | --------------- | ------------- | ------------ | ------------ | ---------------------------- | ---------------------------- | -------- |
-| 54 s         | 57 s            | 56.83 s       | 60 s         | 0.48 s       | 2026-09-18 00:00:27 | 2026-09-19 23:59:45 | 47.99 h  |
+Cada posição tem um espectro de 502 amostras, e o espectro desloca-se ao longo deste eixo quando o ambiente muda. Para medir o shift, o espectro quente de cada posição (2026-09-19 18:39, 25.43 °C) foi correlacionado com o seu próprio espectro frio (2026-09-19 07:15, 18.57 °C). A janela de procura é $\pm$ 75 bins. Um shift positivo significa que as características quentes ficam em bins mais altos.
 
 <p align="center">
-    <img src="figures/axis_time.png" alt="Histogram of sampling intervals; median 57 s, no gaps" />
+    <img src="figures/axis_frequency_heatmap.png" alt="Superfície de correlação frio-quente; cume em +36 bins na zona 522-1024 m" width="900" />
+</p>
+<p align="center"><em>Figura 1 — Superfície de correlação cruzada frio-quente.</em></p>
+
+**Resultado.** Em 522-1024 m o shift mediano é **+36 bins**, e as posições concordam entre si: 64% estão dentro de $\pm$ 5 bins da mediana. Dois controlos sustentam isto:
+
+- A correlação com shift zero é próxima de zero (−0.010).
+- Correlacionar uma posição com o espectro quente de uma posição *diferente* dá 0.150, contra 0.298 para o pico real.
+
+Assim, a correspondência vem do movimento do padrão espectral de cada posição, não de uma semelhança geral frio/quente.
+
+As restantes zonas não dão um shift utilizável:
+
+- **Campo próximo (380-419 m):** o espectro é quase plano, 12.5% das estimativas do par frio/quente ficam no limite de $\pm$ 75 e o sinal é oposto ao da boa zona. Não é usada.
+- **Campo afastado (a partir de 1025 m):** a correlação no melhor shift (0.173) é igual à do controlo (0.175), pelo que o melhor lag é essencialmente aleatório. Não é interpretado.
+
+**Unidades.** Não está guardada qualquer calibração de frequência, pelo que os shifts estão em bins, não em Hz. O par frio/quente dá $$36 \: \text{bins} \: / \: 6.86 \text{°C} = 5.25 \: \text{bins/°C}$$
+A Tarefa 2 refina este valor para 5.33 bins/°C.
+
+#### 2.2.2 Eixo 1: tempo
+
+A saída de `axis_time` mostra que os timestamps são estritamente crescentes e não têm duplicados (3041 valores únicos em 3041). Não há NaNs em `Trace/Timestamps` nem em `Electrical/Timestamps`, e as duas bases temporais são idênticas. O comprimento do eixo 1 do cubo é igual ao número de timestamps, e não há gaps (nenhum intervalo superior a 1.5 vezes a mediana de 57 s).
+
+| Intervalo mín. | Intervalo mediano | Intervalo médio | Intervalo máx. | Desvio padrão | Início (Europe/Lisbon)       | Fim (Europe/Lisbon)          | Duração |
+| -------------- | ----------------- | --------------- | -------------- | ------------- | ---------------------------- | ---------------------------- | ------- |
+| 54 s           | 57 s              | 56.83 s         | 60 s           | 0.48 s        | 2026-09-18 00:00:27          | 2026-09-19 23:59:45          | 47.99 h |
+
+<p align="center">
+    <img src="figures/axis_time.png" alt="Histograma dos intervalos de amostragem; mediana de 57 s, sem gaps" />
 </p>
 <p align="center">
-    <em>Figure 2 - Time axis. Distribution of intervals between consecutive timestamps.</em>
+    <em>Figura 2 - Eixo temporal. Distribuição dos intervalos entre timestamps consecutivos.</em>
 </p>
 
-**Conclusion:** axis 1 is time, with roughly one acquisition per minute over 48 hours and no gaps. The sampling is nearly regular but not perfectly uniform (54-60 s).
+**Conclusão:** o eixo 1 é o tempo, com aproximadamente uma aquisição por minuto ao longo de 48 horas e sem gaps. A amostragem é quase regular, mas não perfeitamente uniforme (54-60 s).
 
 ---
 
-#### 2.2.3 Axis 2 - Position
+#### 2.2.3 Eixo 2: posição
 
-A position is invalid if it is constant or saturated (more than 99% of its bins at the maximum) at the cold instant.
+Uma posição é inválida se for constante ou saturada (mais de 99% dos seus bins no máximo) no instante frio.
 
-| Category          | Count        | Index range | Position (m) |
-| ----------------- | ------------ | ----------- | ------------ |
-| Constant (dead)   | 100          | 42-141      | 422-521      |
-| Saturated         | 102          | 40-141      | 420-521      |
-| **Invalid total** | 102          | 40-141      | **420-521**  |
-| Valid             | 1782 of 1884 | -           | -            |
+| Categoria          | Contagem     | Intervalo de índices | Posição (m)  |
+| ------------------ | ------------ | -------------------- | ------------ |
+| Constante (morta)  | 100          | 42-141               | 422-521      |
+| Saturada           | 102          | 40-141               | 420-521      |
+| **Total inválido** | 102          | 40-141               | **420-521**  |
+| Válida             | 1782 de 1884 | -                    | -            |
 
-At the warm instant the saturated block shrinks to 420-501 m. The cold mask is used because the cold spectrum is the reference. The largest valid segment is 522-2263 m. The cause of the saturation is unknown.
+No instante quente o bloco saturado reduz-se a 420-501 m. Usa-se a máscara fria porque o espectro frio é a referência. O maior segmento válido é 522-2263 m. A causa da saturação é desconhecida.
 
-**Neighbouring positions.** The correlation between positions is 0.40 at 1 point, 0.19 at 2 points and about zero from 5 points on. Neighbours share some information, so the 503 positions of the good zone are not 503 independent measurements (roughly 100-170 are).
+**Posições vizinhas.** A correlação entre posições é 0.40 com 1 ponto, 0.19 com 2 pontos e cerca de zero a partir de 5 pontos. Posições vizinhas partilham alguma informação, pelo que as 503 posições da boa zona não são 503 medições independentes.
 
 <p align="center">
-    <img src="figures/axis_position.png" alt="Position quality: mean level, spectral contrast and saturation flag along the fiber" />
+    <img src="figures/axis_position.png" alt="Qualidade das posições: nível médio, contraste espectral e indicador de saturação ao longo da fibra" />
 </p>
-<p align="center"><em>Figure 3 — Position axis at the cold instant.</em></p>
+<p align="center"><em>Figura 3 — Eixo das posições no instante frio.</em></p>
 
-### 2.3 Analysis zones
+### 2.3 Zonas de análise
 
-| Metric                    | 380-419 m<br>near field | 420-521 m<br>invalid | 522-1024 m<br>**good zone** | 1025-2263 m<br>far field |
+| Métrica                    | 380-419 m<br>campo próximo | 420-521 m<br>inválida | 522-1024 m<br>**boa zona** | 1025-2263 m<br>campo afastado |
 | ------------------------- | ----------------------: | -------------------: | --------------------------: | -----------------------: |
-| Valid positions           |                      40 |                    - |                     **503** |                     1239 |
-| Median shift (bins)       |                   −66.5 |                    - |                   **+36.0** |                    −35.0 |
-| Within ±5 bins of median  |                   32.5% |                    - |                   **64.4%** |                    10.4% |
-| Correlation at best shift |                   0.318 |                    - |                   **0.298** |                    0.173 |
-| Correlation at zero shift |                  −0.099 |                    - |                  **−0.010** |                   +0.002 |
-| Control (wrong position)  |                   0.163 |                    - |                   **0.150** |                    0.175 |
-| Pinned at ±75 bins        |                   12.5% |                    - |                    **0.0%** |                     4.6% |
+| Posições válidas           |                      40 |                    - |                     **503** |                     1239 |
+| Shift mediano (bins)       |                   −66.5 |                    - |                   **+36.0** |                    −35.0 |
+| Dentro de ±5 bins da mediana  |                   32.5% |                    - |                   **64.4%** |                    10.4% |
+| Correlação no melhor shift |                   0.318 |                    - |                   **0.298** |                    0.173 |
+| Correlação com shift zero  |                  −0.099 |                    - |                  **−0.010** |                   +0.002 |
+| Controlo (posição errada)  |                   0.163 |                    - |                   **0.150** |                    0.175 |
+| Fixadas em ±75 bins        |                   12.5% |                    - |                    **0.0%** |                     4.6% |
 
-"Within $\pm$ 5 bins" measures how well estimates agree with each other, not accuracy. "Pinned" means the true peak may lie outside the search window. The pinned fractions here are for the cold/warm pair; the all-instant fractions are in [section 3.4](#34-differences-along-the-fiber). Only the good zone passes all three tests: its correlation is about twice the control, it is near zero at zero shift, and its estimates agree far more than chance.
+"Dentro de $\pm$ 5 bins" mede a concordância entre estimativas, não a exatidão. "Fixada" significa que o verdadeiro pico pode estar fora da janela de procura. As frações fixadas aqui são para o par frio/quente; as frações de todos os instantes estão na [secção 3.4](#34-diferenças-ao-longo-da-fibra). Só a boa zona passa nos três testes: a sua correlação é cerca do dobro do controlo, é próxima de zero com shift zero, e as suas estimativas concordam muito mais do que ao acaso.
 
-### 2.4 What I use and how much I trust it
+### 2.4 O que uso e quanto confio nisso
 
-| Item           | What I use                      | Confidence                           |
+| Item           | O que uso                      | Confiança                           |
 | -------------- | ------------------------------- | ------------------------------------ |
-| Time axis      | 3041 samples, ~57 s, 48 h       | High                                 |
-| Position axis  | 380-2263 m, 1 m step            | Medium (step inferred)               |
-| Invalid block  | 420-521 m excluded              | High                                 |
-| Near field     | 380-419 m not used              | High (not usable)                    |
-| Good zone      | 522-1024 m, +36 bins            | High                                 |
-| Far field      | 1025-2263 m, not interpreted    | Low                                  |
-| Temperature    | Electrical sensor, °C           | Medium (units inferred)              |
-| Shift unit     | Bins                            | No frequency calibration stored      |
+| Eixo temporal  | 3041 amostras, ~57 s, 48 h      | Alta                                 |
+| Eixo das posições | 380-2263 m, passo de 1 m     | Média (passo inferido)               |
+| Bloco inválido | 420-521 m excluídos             | Alta                                 |
+| Campo próximo  | 380-419 m não usados            | Alta (não utilizável)                |
+| Boa zona       | 522-1024 m, +36 bins            | Alta                                 |
+| Campo afastado | 1025-2263 m, não interpretado   | Baixa                                |
+| Temperatura    | Sensor elétrico, °C             | Média (unidades inferidas)           |
+| Unidade do shift | Bins                         | Sem calibração de frequência guardada |
 
 ---
 
-## 3. Task 2 - What is the fiber doing?
+## 3. Tarefa 2: o que está a fibra a fazer?
 
-Task 2 estimates the shift of every good-zone position at every instant and converts it to an inferred temperature.
+A Tarefa 2 estima o shift de cada posição da boa zona em cada instante e converte-o numa temperatura inferida.
 
-### 3.1 Method
+### 3.1 Método
 
-For each of the 503 positions (522-1024 m) and each of the 3041 instants, the spectrum is correlated with the cold spectrum of the same position, using an FFT and a $\pm$ 75-bin window. The lag of the maximum is `shift(t, z)`, and the correlation at that lag is `r(t, z)`.
+Para 522-1024 m e cada um dos 3041 instantes, o espectro é correlacionado com o espectro frio da mesma posição, usando uma FFT e uma janela de $\pm$ 75 bins. O lag do máximo é `shift(t, z)`, e a correlação nesse lag é `r(t, z)`.
 
-An estimate is used only if `r >= 0.3` and the shift is not pinned at $\pm$ 75. The threshold is a heuristic, not a significance test. The good-zone run writes `results/shift.npz`; the full-fiber screening writes `results/shift_full.npz`.
+Uma estimativa só é usada se `r >= 0.3` e o shift não estiver fixado em $\pm$ 75. O limiar é heurístico, não um teste de significância. A execução da boa zona escreve `results/shift.npz`; o rastreio da fibra completa escreve `results/shift_full.npz`.
 
-**Sanity check.** The cold instant gives 0 bins (r = 1.000). The warm instant gives +36.0 bins (median r = 0.298), matching Task 1. 86.0% of the good-zone estimates are usable, and a median of 465 of 503 positions per instant.
+**Verificação de sanidade.** O instante frio dá 0 bins (r = 1.000). O instante quente dá +36.0 bins (r mediano = 0.298), coincidindo com a Tarefa 1. 86.0% das estimativas da boa zona são utilizáveis, e uma mediana de 465 de 503 posições por instante.
 
-### 3.2 Inferred temperature
+### 3.2 Temperatura inferida
+
+A boa zona move-se como um bloco. Nas duas tardes quentes o shift mediano atinge +36 bins (cerca de +6.8 °C) e os dois ciclos diários repetem-se com a mesma forma. A mediana do bloco é coerente; as posições individuais são ruidosas, sobretudo nas extremidades.
 
 <p align="center">
-    <img src="figures/temperature_map.png" alt="Inferred temperature along the good zone over 48 h" width="950" />
+    <img src="figures/temperature_map.png" alt="Temperatura inferida ao longo da boa zona durante 48 h" width="950" />
 </p>
-<p align="center"><em>Figure 4 - Electrical sensor (reference) and temperature inferred.</em></p>
+<p align="center"><em>Figura 4 - Sensor elétrico (referência) e temperatura inferida.</em></p>
 
-The good zone moves as one block. On the two warm afternoons the median shift reaches +36 bins (about +6.8 °C) and the two daily cycles repeat with the same shape. The block median is coherent; individual positions are noisy, especially at the edges.
+**Limite do modelo.** A correlação no melhor shift é 1.0 na referência e 0.30 no máximo quente. Deslocar o espectro frio reproduz bem a *posição* das características espectrais, mas apenas parte da sua *forma*. A máscara `r >= 0.3` não determina o resultado: no máximo quente só 49% das posições passam, mas o shift mediano continua a ser +36 bins.
 
-**Limit of the model.** The correlation at the best shift is 1.0 at the reference and 0.30 at the warm maximum. Shifting the cold spectrum reproduces the *position* of the spectral features well, but only part of their *shape*. The `r >= 0.3` mask does not drive the result: at the warm maximum only 49% of positions pass, yet the median shift is still +36 bins.
+### 3.3 Comparação com o sensor
 
-### 3.3 Comparison with the sensor
+Os dois dias sobrepõem-se, pelo que a resposta é repetível. O lag pode significar que a fibra responde mais lentamente, ou que o sensor está mais próximo da fonte de calor; os dados não permitem distinguir.
 
-| Measure                  | Value                                       |
+| Medida                  | Valor                                       |
 | ------------------------ | ------------------------------------------- |
-| Correlation (n = 3041)   | **r = 0.966**                               |
-| Sensitivity              | **5.33 bins/°C** (cold/warm pair: 5.25)     |
-| Apparent lag             | **+48 min** (the shift lags the sensor)     |
-| Median r at warm peak    | 0.30                                        |
+| Correlação (n = 3041)   | **r = 0.966**                               |
+| Sensibilidade            | **5.33 bins/°C** (par frio/quente: 5.25)    |
+| Lag aparente             | **+48 min** (o shift atrasa-se em relação ao sensor) |
+| r mediano no pico quente | 0.30                                        |
 
-The two days overlap, so the response is repeatable. The lag may mean the fiber responds more slowly, or that the sensor sits closer to the heat source; the data cannot tell which.
+### 3.4 Diferenças ao longo da fibra
 
-### 3.4 Differences along the fiber
+Cada bloco de 50 m tem um r mediano com a temperatura de 0.94-0.97, uma sensibilidade de 4.3-6.0 bins/°C e um lag de 44-61 min. O bloco central 672-921 m é o mais estável (5.3-5.7 bins/°C). As últimas três posições (1022-1024 m) são um efeito de bordo e devem ser ignoradas.
 
-Each 50 m block has a median r with temperature of 0.94-0.97, a sensitivity of 4.3-6.0 bins/°C and a lag of 44-61 min. The central block 672-921 m is the most stable (5.3-5.7 bins/°C). The last three positions (1022-1024 m) are an edge effect and should be ignored.
+Estas diferenças são descritivas: os blocos de 50 m foram escolhidos para visualização e os valores por posição oscilam numa escala de 10-20 m. Os dados sustentam **uma zona contínua** com uma resposta ligeiramente irregular, não segmentos separados.
 
-These differences are descriptive: the 50 m blocks were chosen for display and the per-position values oscillate on a 10-20 m scale. The data support **one continuous zone** with a slightly uneven response, not separate segments.
+**Verificação da fibra completa.** O mesmo estimador foi executado em todas as 1782 posições válidas. `Usable` é a fração de estimativas posição-tempo que passam a máscara; `warm` é a fração de posições utilizáveis no pico quente, e `warm shift` é o shift mediano entre essas posições. `r(T) per position` é a mediana do r de Pearson de cada posição contra o sensor nos seus instantes utilizáveis, usando apenas posições com pelo menos 50 instantes utilizáveis (38 das 40 posições do campo próximo; todas as outras qualificam-se); `r(T) band median` correlaciona o shift mediano da banda com o sensor. Os dois diferem quando a máscara censura a metade quente.
 
-**Full-fiber check.** The same estimator was run on all 1782 valid positions. `Usable` is the fraction of position-time estimates passing the mask; `warm` is the fraction of positions usable at the warm peak, and `warm shift` is the median shift among those positions. `r(T) per position` is the median of each position's Pearson r against the sensor on its usable instants, using only positions with at least 50 usable instants (38 of the 40 near-field positions; all others qualify); `r(T) band median` correlates the band's median shift with the sensor. The two differ when the mask censors the warm half.
-
-| Band (m) | Positions | Usable | Usable at warm peak | Median shift at warm peak (bins) | Median r_peak | Median r(T), per position | r(T), band median |
+| Banda (m) | Posições | Utilizável | Utilizável no pico quente | Shift mediano no pico quente (bins) | r_peak mediano | r(T), por posição | r(T), mediana da banda |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 380-419 | 40 | 59.9% | 72.5% | −64.0 | 0.747 | −0.788 | −0.800 |
 | 522-1024 | 503 | 86.0% | 48.7% | **+36.0** | 0.457 | 0.957 | 0.966 |
@@ -231,56 +231,56 @@ These differences are descriptive: the 50 m blocks were chosen for display and t
 | 1100-1199 | 100 | 33.6% | 2.0% | −40.0 | 0.447 | 0.885 | 0.132 |
 | 1200-2263 | 1064 | 34.2% | 0.9% | −39.5 | 0.443 | 0.851 | −0.517 |
 
-The at-limit fractions are 21.6%, 0.02%, 2.35%, 2.50% and 3.07%. Only the good zone has a band-median shift that tracks the sensor (r = 0.966). The 1025-1099 m band is transitional: half its estimates are usable, but only 8.0% at the warm peak, and its band-median correlation is 0.52. Beyond 1100 m the band median does not track the sensor (r = 0.13 and −0.52), and the warm-peak median shift is −40.0 and −39.5 bins, opposite to the good zone. The high per-position r(T) in the far field is a selection effect: it is computed only on the estimates that survive the mask, and almost none survive at the warm peak. The boundary at 1024/1025 m is therefore a conservative cut through a gradual transition, not a hidden coherent zone.
+As frações no limite são 21.6%, 0.02%, 2.35%, 2.50% e 3.07%. Só a boa zona tem um shift mediano de banda que acompanha o sensor (r = 0.966). A banda 1025-1099 m é de transição: metade das estimativas são utilizáveis, mas apenas 8.0% no pico quente, e a correlação da mediana da banda é 0.52. Acima de 1100 m a mediana da banda não acompanha o sensor (r = 0.13 e −0.52), e o shift mediano no pico quente é −40.0 e −39.5 bins, oposto ao da boa zona. O r(T) elevado por posição no campo afastado é um efeito de seleção: é calculado apenas sobre as estimativas que sobrevivem à máscara, e quase nenhuma sobrevive no pico quente. A fronteira em 1024/1025 m é, portanto, um corte conservador numa transição gradual, não uma zona coerente escondida.
 
-### 3.5 Why the zones differ
+### 3.5 Porque é que as zonas diferem
 
-These are hypotheses, not measurements.
+Estas são hipóteses, não medições.
 
-| Zone        | What the data show                                                                                   | Likely reason                                                        | How I would test it                                                    |
+| Zona        | O que os dados mostram                                                                               | Razão provável                                                        | Como testaria                                                          |
 | ----------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 380-419 m   | Flat spectrum; shift at the search edge; r(T) = −0.79; 21.6% at ±75                                    | Launch or connector region, or a different fiber section              | OTDR; inspect launch and connector; repeat with a different launch     |
-| 420-521 m   | Saturated at cold; shrinks to 420-501 m at warm                                                       | Strong reflection or covered section driving the ADC to its limit     | Raw ADC histogram; known attenuator; connector inspection              |
-| 522-1024 m  | High contrast; +36 bins; r = 0.966; 86.0% usable                                                       | Well-coupled, uniform sensing section                                 | Independent temperature reference; controlled heating/cooling          |
-| 1025-2263 m | 1025-1099: 51.5% usable, r(T) band = 0.52; >1100: r(T) band = 0.13/−0.52, warm median +41 / −40/−39.5 bins | Gradual loss of SNR, splices/bends, or a non-translating response     | OTDR; amplitude vs position; change-point test on the full-fiber field |
+| 380-419 m   | Espectro plano; shift no limite da procura; r(T) = −0.79; 21.6% em ±75                                 | Região de lançamento ou conetor, ou uma secção diferente da fibra      | OTDR; inspecionar o lançamento e o conetor; repetir com outro lançamento     |
+| 420-521 m   | Saturada a frio; reduz-se a 420-501 m a quente                                                        | Reflexão forte ou secção coberta a levar o ADC ao limite               | Histograma do ADC em bruto; atenuador conhecido; inspeção do conetor       |
+| 522-1024 m  | Contraste elevado; +36 bins; r = 0.966; 86.0% utilizável                                               | Secção de sensoriamento uniforme e bem acoplada                        | Referência de temperatura independente; aquecimento/arrefecimento controlado |
+| 1025-2263 m | 1025-1099: 51.5% utilizável, r(T) da banda = 0.52; >1100: r(T) da banda = 0.13/−0.52, mediana quente +41 / −40/−39.5 bins | Perda gradual de SNR, emendas/curvaturas, ou uma resposta que não se traduz | OTDR; amplitude vs posição; teste de ponto de mudança no campo da fibra completa |
 
-The near field and the invalid block may be one physical feature seen two ways. The zones differ mainly in **signal quality**, not necessarily in temperature. Only the good zone supports a temperature reading. The 1025-1099 m band is a transition and is not used quantitatively; beyond 1100 m the band median does not track the sensor, so the far field is not "cold" — it is unmeasured.
+O campo próximo e o bloco inválido podem ser uma única característica física vista de duas formas. As zonas diferem sobretudo na **qualidade do sinal**, não necessariamente na temperatura. Só a boa zona suporta uma leitura de temperatura. A banda 1025-1099 m é uma transição e não é usada quantitativamente; acima de 1100 m a mediana da banda não acompanha o sensor, pelo que o campo afastado não é "frio" — é não medido.
 
 ---
 
-## Limits and how I would test them
+## Limites e como os testaria
 
-The electrical sensor is a single point. It validates the time trend, the order of magnitude of the response and the repeatability of the two days. It cannot validate the spatial temperature distribution, the absolute calibration, or the split between temperature and strain.
+O sensor elétrico é um único ponto. Valida a tendência temporal, a ordem de grandeza da resposta e a repetibilidade dos dois dias. Não consegue validar a distribuição espacial de temperatura, a calibração absoluta, nem a separação entre temperatura e deformação.
 
-| Limit                                                                                     | How I would test it                                                       |
+| Limite                                                                                     | Como o testaria                                                       |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| The 1 m step is inferred from the dataset name                                            | OTDR trace; compare with the known fiber length                           |
-| The cause of the 420-521 m saturation is unknown                                          | Raw ADC histogram; known attenuator; inspect the connector                |
-| No frequency calibration: shifts are in bins, not Hz                                      | Interrogator calibration; controlled temperature step                     |
-| The `r ≥ 0.3` threshold is heuristic; only 49% of good-zone positions pass at the warm peak | Shuffled null distribution; sweep the threshold; bootstrap the median     |
-| The +48 min lag is apparent, not a thermal time constant                                  | Controlled heating step with sensor and fiber side by side                |
-| The 5.33 bins/°C comes from one 48 h record and one point sensor                          | Independent reference (several probes); repeat on another day             |
-| Temperature and strain both shift the spectrum                                            | Strain-free reference fiber; independent strain measurement               |
-| The pure-shift model misses the shape change (r falls to 0.30 at the warm peak)           | Fit a model with broadening and amplitude changes                         |
-| The 50 m blocks and the 1024/1025 m boundary are choices                                  | Change-point test on the existing full-fiber field                        |
-| The cold/warm pair is 11.4 h apart, not a controlled step                                 | Controlled step; several sensors                                          |
+| O passo de 1 m é inferido a partir do nome do dataset                                     | Traço OTDR; comparar com o comprimento conhecido da fibra                  |
+| A causa da saturação em 420-521 m é desconhecida                                          | Histograma do ADC em bruto; atenuador conhecido; inspecionar o conetor     |
+| Sem calibração de frequência: os shifts estão em bins, não em Hz                          | Calibração do interrogador; degrau de temperatura controlado              |
+| O limiar `r ≥ 0.3` é heurístico; só 49% das posições da boa zona passam no pico quente      | Distribuição nula por baralhamento; varrer o limiar; bootstrap da mediana   |
+| O lag de +48 min é aparente, não uma constante de tempo térmica                            | Degrau de aquecimento controlado com sensor e fibra lado a lado           |
+| Os 5.33 bins/°C vêm de um único registo de 48 h e de um sensor pontual                       | Referência independente (várias sondas); repetir noutro dia               |
+| Temperatura e deformação deslocam ambas o espectro                                         | Fibra de referência sem deformação; medição independente de deformação     |
+| O modelo de shift puro perde a mudança de forma (r cai para 0.30 no pico quente)             | Ajustar um modelo com alargamento e mudanças de amplitude                 |
+| Os blocos de 50 m e a fronteira 1024/1025 m são escolhas                                     | Teste de ponto de mudança no campo da fibra completa existente            |
+| O par frio/quente está separado por 11.4 h, não é um degrau controlado                       | Degrau controlado; vários sensores                                         |
 
-## What I would do next
+## O que faria a seguir
 
-These checks would test how far the good-zone result generalises. None of them is needed to support the +36-bin result; they target the assumptions that are still choices.
+Estas verificações testariam até que ponto o resultado da boa zona generaliza. Nenhuma é necessária para sustentar o resultado de +36 bins; visam as suposições que continuam a ser escolhas.
 
-| Priority | Check | Data / effort | Decision it would change |
+| Prioridade | Verificação | Dados / esforço | Decisão que mudaria |
 |---|---|---|---|
-| 1 | Change-point on the full-fiber field, with a threshold sweep, shuffled null and block bootstrap | existing `shift_full.npz`; hours | Whether 1024/1025 m is a real boundary, and whether the `r ≥ 0.3` mask drives the conclusion |
-| 2 | Controlled temperature step | lab; days | Separates temperature, strain and lag; gives a real bins/°C calibration |
-| 3 | OTDR and connector inspection | field; days | Confirms the 1 m step, the 420-521 m saturation and the 1024/1025 m transition |
-| 4 | Independent temperature probes along the fiber | field; days-weeks | Tests whether one point sensor represents the spatial map |
-| 5 | Repeat the 48 h acquisition | field; weeks | Tests repeatability, drift and installation effects |
+| 1 | Ponto de mudança no campo da fibra completa, com varrimento do limiar, nulo baralhado e bootstrap por blocos | `shift_full.npz` existente; horas | Se 1024/1025 m é uma fronteira real, e se a máscara `r ≥ 0.3` determina a conclusão |
+| 2 | Degrau de temperatura controlado | laboratório; dias | Separa temperatura, deformação e lag; dá uma calibração real em bins/°C |
+| 3 | OTDR e inspeção do conetor | campo; dias | Confirma o passo de 1 m, a saturação em 420-521 m e a transição em 1024/1025 m |
+| 4 | Sondas de temperatura independentes ao longo da fibra | campo; dias-semanas | Testa se um sensor pontual representa o mapa espacial |
+| 5 | Repetir a aquisição de 48 h | campo; semanas | Testa repetibilidade, deriva e efeitos de instalação |
 
-I would start with the change-point and mask checks because they use data I already have and can change the zone definition. The controlled step and the OTDR come next because they resolve the physical ambiguity. Independent probes are the only way to validate the spatial map. A repeat acquisition is the most expensive and would come last.
+Começaria pelo ponto de mudança e pelas verificações da máscara, porque usam dados que já tenho e podem alterar a definição das zonas. O degrau controlado e o OTDR vêm a seguir, porque resolvem a ambiguidade física. Sondas independentes são a única forma de validar o mapa espacial. Uma nova aquisição é a opção mais cara e ficaria para o fim.
 
-I would not convert bins to Hz without a frequency calibration, extend the temperature map into the far field, or claim a temperature/strain separation without an independent strain measurement. The 503 positions are also not 503 independent samples.
+Não converteria bins em Hz sem uma calibração de frequência, não estenderia o mapa de temperatura ao campo afastado, nem afirmaria uma separação temperatura/deformação sem uma medição independente de deformação. As 503 posições também não são 503 amostras independentes.
 
-## How I used AI tools
+## Como usei ferramentas de IA
 
-I used AI to structure the analysis, draft the plotting code and review this README. I also used it to challenge my interpretation (search-window sensitivity, the near-field artifact, the far-field control), not to generate results. Every number here was produced by the scripts in this repository and re-run against the HDF5. I checked the cold/warm instants, the invalid block, the per-zone table, the spatial correlation and the time-axis labels independently.
+Usei IA para estruturar a análise, escrever o código de visualização e rever este README. Também a usei para desafiar a minha interpretação (sensibilidade da janela de procura, o artefacto do campo próximo, o controlo do campo afastado), não para gerar resultados. Todos os números aqui apresentados foram produzidos pelos scripts deste repositório e reexecutados contra o HDF5. Verifiquei independentemente os instantes frio/quente, o bloco inválido, a tabela por zona, a correlação espacial e as etiquetas do eixo temporal.

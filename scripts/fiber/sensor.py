@@ -10,9 +10,11 @@ import matplotlib.pyplot as plt
 def stage_temperature(res):
     tt, ee, s = res["times"], res["electrical"], res["shift_med"]
     ok = np.isfinite(s) & np.isfinite(ee)
-    # Pearson r of the good-zone median shift against the sensor.
+
+    # r de Pearson entre o shift mediano da boa zona e o sensor.
     rho = pearsonr(s[ok], ee[ok])[0]
-    # Cross-correlation lag; positive means the shift follows the sensor.
+
+    # Lag da correlação cruzada; positivo significa que o shift segue o sensor.
     lag_min = cross_lag(s, ee, float(np.median(np.diff(tt))))
     print(
         f"good-zone median shift vs electrical: r = {rho:.3f} | slope = {res['slope']:.2f} bins/ºC "
@@ -21,7 +23,8 @@ def stage_temperature(res):
 
 
 def stage_map(res):
-    # Print a short summary of the inferred-temperature map, one column per day.
+    # Imprimir um resumo do mapa de temperatura inferida, uma coluna por dia.
+
     dates = pd.to_datetime(res["times"], unit="s", utc=True).tz_convert("Europe/Lisbon")
     day = np.array(dates.date)
     ee, shift = res["electrical"], res["shift"]
@@ -29,7 +32,7 @@ def stage_map(res):
     T_cold = ee[int(res["t_cold"])]
     T_map = inferred_temperature(res)
 
-    # One column per day, at that day's sensor peak.
+    # Uma coluna por dia, no pico do sensor desse dia.
     cols = []
     for d in sorted(set(day)):
         idx = np.where(day == d)[0]
@@ -67,7 +70,7 @@ def stage_map(res):
 
 
 
-# Draw the inferred-temperature map and save it to figures/temperature_map.png.
+# Desenhar o mapa de temperatura inferida e guardá-lo em figures/temperature_map.png.
 def temperature_map(res):
     dates = pd.to_datetime(res["times"], unit="s", utc=True).tz_convert("Europe/Lisbon")
     pos, ee = res["position_m"], res["electrical"]
@@ -75,11 +78,12 @@ def temperature_map(res):
     i_cold, i_warm = int(res["t_cold"]), int(res["t_warm"])
     t_cold, t_warm = t_num[i_cold], t_num[i_warm]
 
-    # Convert every shift to an inferred temperature, then smooth only along
-    # position so the horizontal striping is easier to read. All estimates are
-    # shown; the medians still use only r >= R_MIN and non-boundary lags.
+    # Converter todos os shifts em temperatura inferida e suavizar apenas ao longo da
+    # posição para facilitar a leitura das faixas horizontais. Todas as estimativas são
+    # mostradas; as medianas continuam a usar apenas r >= R_MIN e lags fora do limite.
     T_map = inferred_temperature(res)
-    # Display-only smoothing; the statistics use the unsmoothed map.
+
+    # Suavização apenas para visualização; as estatísticas usam o mapa não suavizado.
     T_plot = (
         pd.DataFrame(T_map.T)
         .rolling(SMOOTH_POS, center=True, min_periods=2)
@@ -88,8 +92,8 @@ def temperature_map(res):
         .T
     )
 
-    # Colour scale from the trustworthy estimates: the raw min/max are set by
-    # shifts near the search limit and would wash out the physical signal.
+    # Escala de cor a partir das estimativas fiáveis: o mínimo/máximo bruto é definido por
+    # shifts perto do limite de procura e esbateria o sinal físico.
     ok = (res["r_peak"] >= R_MIN) & ~res["at_limit"]
     v = T_map[ok]
     T_MIN = min(float(np.nanmin(ee)), float(np.nanpercentile(v, 0.1))) - 0.1
@@ -97,7 +101,7 @@ def temperature_map(res):
     sensor_lo = float(np.nanmin(ee)) - 0.2
     sensor_hi = float(np.nanmax(ee)) + 0.2
 
-    # Top panel: sensor reference. Bottom panel: inferred temperature map.
+    # Painel superior: referência do sensor. Painel inferior: mapa de temperatura inferida.
     fig = plt.figure(figsize=(12, 7.6), constrained_layout=True)
     gs = fig.add_gridspec(2, 2, height_ratios=[1, 4.2], width_ratios=[1, 0.025])
     ax_t = fig.add_subplot(gs[0, 0])
@@ -135,7 +139,7 @@ def temperature_map(res):
     cbar = fig.colorbar(im, cax=cax)
     cbar.set_label("Inferred temperature (ºC)")
 
-    # Mark the cold and warm reference instants on both panels.
+    # Marcar os instantes de referência frio e quente nos dois painéis.
     for ax in (ax_t, ax_m):
         ax.axvline(t_cold, color="0.25", ls="--", lw=0.8, alpha=0.8)
         ax.axvline(t_warm, color="0.25", ls="--", lw=0.8, alpha=0.8)

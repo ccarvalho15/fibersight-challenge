@@ -1,13 +1,14 @@
 from matplotlib import pyplot as plt
-import numpy as np  # for numerical operations on arrays
+import numpy as np  # operações numéricas sobre arrays
 from scipy import signal
 
 from config import DISPLAY_SHIFT, MAX_SHIFT, POS_START, ZONES
 
 
 def spectral_shift(cold, warm, max_shift=MAX_SHIFT):
-    # Return (shift in bins, r at best shift, r at zero shift).
-    # Remove each mean and normalise by the norms so the peak is a Pearson r.
+    # Devolver (shift em bins, r no melhor shift, r no shift zero).
+    # Subtrair a média a cada espectro e normalizar pelas normas para que o pico seja um r de Pearson.
+
     x, y = cold - cold.mean(), warm - warm.mean()
     norm = np.linalg.norm(x) * np.linalg.norm(y)
     if norm == 0:
@@ -21,18 +22,18 @@ def spectral_shift(cold, warm, max_shift=MAX_SHIFT):
 
 
 def axis_frequency(tp, ee, is_valid):
-    t_cold = int(np.nanargmin(ee))  # cold instant
-    t_warm = int(np.nanargmax(ee))  # warm instant
-    cold = tp[:, t_cold, :].astype(np.float64)  # (axis 0, axis 2)
+    t_cold = int(np.nanargmin(ee))  # instante frio
+    t_warm = int(np.nanargmax(ee))  # instante quente
+    cold = tp[:, t_cold, :].astype(np.float64)  # (eixo 0, eixo 2)
     warm = tp[:, t_warm, :].astype(np.float64)
     n_positions = cold.shape[1]
 
-    pos = np.where(is_valid)[0]  # trusted positions only
+    pos = np.where(is_valid)[0]  # apenas posições de confiança
     res = np.array([spectral_shift(cold[:, p], warm[:, p]) for p in pos])
     shift, r_best, r_zero = res.T
 
-    # Control: cold spectrum of p against the warm spectrum of another position,
-    # 50 valid positions ahead.
+    # Controlo: espectro frio de p contra o espectro quente de outra posição,
+    # 50 posições válidas à frente.
     ctrl = np.array(
         [
             spectral_shift(cold[:, p], warm[:, pos[(i + 50) % len(pos)]])[1]
@@ -42,7 +43,7 @@ def axis_frequency(tp, ee, is_valid):
 
     x_m = POS_START + pos
 
-    # Summarise each zone; metrics as rows so the names fit without abbreviations.
+    # Resumir cada zona; métricas em linhas para os nomes caberem sem abreviaturas.
     zones = []
     for name, label in (
         ("380-419", "near field"),
@@ -51,7 +52,8 @@ def axis_frequency(tp, ee, is_valid):
     ):
         lo, hi = ZONES[name]
         zones.append((f"{name} m", label, POS_START + lo, POS_START + hi))
-    # Aggregate each zone: median shift, agreement, correlations and edge fraction.
+
+    # Agregar cada zona: shift mediano, concordância, correlações e fração no limite.
     stats = []
     for name, label, lo, hi in zones:
         m = (x_m >= lo) & (x_m <= hi)
@@ -106,13 +108,13 @@ def axis_frequency(tp, ee, is_valid):
             f'*** "Pinned" = best lag on the +/-{MAX_SHIFT} search edge (true shift may lie outside).'
         )
 
-    # FIGURE
+    # FIGURA
     n = cold.shape[0]
     lags_all = signal.correlation_lags(n, n)
     keep = np.abs(lags_all) <= DISPLAY_SHIFT
     lags = lags_all[keep]
 
-    # Correlate each valid cold spectrum with its own warm spectrum on the display grid.
+    # Correlacionar cada espectro frio válido com o seu próprio espectro quente na grelha de visualização.
     C = np.full((len(pos), len(lags)), np.nan)
     for k, p in enumerate(pos):
         x = cold[:, p] - cold[:, p].mean()
@@ -123,27 +125,28 @@ def axis_frequency(tp, ee, is_valid):
         corr = signal.correlate(y, x, mode="full", method="fft") / norm
         C[k] = corr[keep]
 
-    # full grid for the heatmap: NaN where the position is invalid
+    # grelha completa para o heatmap: NaN onde a posição é inválida
     C_full = np.full((cold.shape[1], len(lags)), np.nan)
     C_full[pos] = C
     x_full = POS_START + np.arange(cold.shape[1])
 
-    # Peak search is limited to +/-75 bins; the heatmap still shows +/-200.
+    # A procura do pico está limitada a +/-75 bins; o heatmap continua a mostrar +/-200.
     search = np.abs(lags) <= MAX_SHIFT
     lag_best = lags[search][np.nanargmax(C[:, search], axis=1)]
     r_peak = np.nanmax(C[:, search], axis=1)
 
-    # Ridge line with NaNs: cut at the invalid block and where r is low.
+    # Linha de cume com NaN: cortada no bloco inválido e onde r é baixo.
     lag_line = np.full(n_positions, np.nan)
     lag_line[pos] = np.where(r_peak >= 0.25, lag_best, np.nan)
 
-    # ---------------------------------------------------------------- figure 2: heatmap
+    # FIGURA
     fig2, ax3 = plt.subplots(figsize=(12, 5.5), layout="constrained")
     fig2.suptitle("Cold-warm cross-correlation surface", fontsize=13, fontweight="bold")
     invalid_lo, invalid_hi = ZONES["420-521"]
     good_lo, good_hi = ZONES["522-1024"]
     far_lo, _ = ZONES["1025-2263"]
-    # Grey band marks positions that are invalid at the cold instant.
+
+    # A banda cinzenta marca as posições inválidas no instante frio.
     ax3.axvspan(
         POS_START + invalid_lo - 0.5,
         POS_START + invalid_hi + 0.5,
@@ -151,7 +154,8 @@ def axis_frequency(tp, ee, is_valid):
         zorder=0,
         label=f"invalid at cold ({POS_START + invalid_lo}-{POS_START + invalid_hi} m)",
     )
-    # Colour encodes the Pearson r at each position and lag.
+
+    # A cor codifica o r de Pearson em cada posição e lag.
     mesh = ax3.pcolormesh(
         x_full,
         lags,
@@ -163,9 +167,11 @@ def axis_frequency(tp, ee, is_valid):
         zorder=1,
     )
     ax3.plot(x_full, lag_line, color="w", lw=0.8, zorder=2, label="ridge (r ≥ 0.25)")
-    # Zero lag means no spectral shift.
+
+    # Lag zero significa ausência de shift espectral.
     ax3.axhline(0, color="w", ls=":", lw=0.7, zorder=2)
-    # Zone boundaries.
+
+    # Fronteiras das zonas.
     ax3.axvline(POS_START + good_lo, color="w", ls="--", lw=0.7, zorder=2)
     ax3.axvline(POS_START + good_hi + 0.5, color="w", ls="--", lw=0.7, zorder=2)
     ax3.text(

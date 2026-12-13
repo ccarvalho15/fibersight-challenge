@@ -1,18 +1,19 @@
 from matplotlib import pyplot as plt
-import numpy as np  # for numerical operations on arrays
+import numpy as np  # operações numéricas sobre arrays
 import pandas as pd
 from scipy.stats import pearsonr
 from itertools import groupby
 
 from config import POS_START, ZONES
 
-# variables
+# variáveis
 DIST_TEST = [1, 2, 5, 10, 20, 50, 100, 500]
-WARM_EDGE = 502  # first position valid at warm but saturated at cold
+WARM_EDGE = 502  # primeira posição válida a quente mas saturada a frio
 
 
 def find_blocks(mask):
-    # Return [(start, end), ...] for each run of consecutive True values.
+    # Devolver [(início, fim), ...] para cada sequência de valores True consecutivos.
+
     blocks, i = [], 0
     for value, group in groupby(mask):
         n = len(list(group))
@@ -23,17 +24,18 @@ def find_blocks(mask):
 
 
 def median_corr(data, lag):
-    # Median correlation between positions `lag` points apart.
+    # Correlação mediana entre posições separadas por `lag` pontos.
+
     r, _ = pearsonr(data[:, :-lag], data[:, lag:], axis=0)
     return float(np.nanmedian(r))
 
 
 def axis_position(tp, ee, tt):
-    idx = int(np.nanargmin(ee))  # minimum instant of electrical signal
-    vec = tp[:, idx, :].astype(np.float32)  # (axis 0, axis 2)
+    idx = int(np.nanargmin(ee))  # instante de mínimo do sinal elétrico
+    vec = tp[:, idx, :].astype(np.float32)  # (eixo 0, eixo 2)
 
-    # Find saturated or constant positions.
-    # Saturated means almost every frequency bin sits at the global maximum.
+    # Encontrar posições saturadas ou constantes.
+    # Saturada significa que quase todos os bins de frequência estão no máximo global.
     is_const = vec.std(axis=0) == 0
     is_sat = (vec >= vec.max()).mean(axis=0) > 0.99
     is_invalid = is_const | is_sat
@@ -46,25 +48,26 @@ def axis_position(tp, ee, tt):
         f"  valid:     {int(is_valid.sum()):4d} of {len(is_valid)}"
     )
 
-    # Largest continuous valid segment -> used to measure spatial correlation
+    # Maior segmento válido contínuo -> usado para medir a correlação espacial
     start, end = max(find_blocks(~is_invalid), key=lambda b: b[1] - b[0])
     print(f"Largest valid segment: {POS_START + start}-{POS_START + end} m")
 
-    # remove the profile common to all positions
+    # remover o perfil comum a todas as posições
     seg = vec[:, start : end + 1]
     seg = seg - seg.mean(axis=1, keepdims=True)
 
-    # Correlation vs distance: if it drops fast, each point is independent
+    # Correlação vs distância: se cair rapidamente, cada ponto é independente
     lags = [d for d in DIST_TEST if d < seg.shape[1]]
     corr = [median_corr(seg, d) for d in lags]
-    # Shuffled-position reference for the same statistic.
+
+    # Referência com posições baralhadas para a mesma estatística.
     chance = median_corr(seg[:, np.random.default_rng(0).permutation(seg.shape[1])], 1)
     print("\nSpatial correlation (median):")
     for d, r in zip(lags, corr):
         print(f"  distance {d:4d} points: r = {r: .3f}")
     print(f"  chance reference (shuffled positions): r = {chance: .3f}")
 
-    # Figure
+    # Figura
     pos = POS_START + np.arange(len(is_valid))
     fig, (a1, a2, a3) = plt.subplots(
         3, 1, figsize=(13, 9), sharex=True, layout="constrained"
@@ -104,7 +107,7 @@ def axis_position(tp, ee, tt):
         fontstyle="italic",
     )
 
-    # Zone shading and labels used in all three panels.
+    # Sombreado e etiquetas das zonas usados nos três painéis.
     style = {
         "380-419": ("tab:orange", 0.10, "Low contrast, not used"),
         "420-521": ("tab:red", 0.15, "Invalid / saturated"),

@@ -7,13 +7,15 @@ from config import MIN_USABLE_SCREEN, R_MIN, SCREEN_BANDS_M
 
 
 def _median(values):
-    # Median of the finite values, or NaN when there are none.
+    # Mediana dos valores finitos, ou NaN quando não existem.
+
     values = np.asarray(values, dtype=float)
     return float(np.nanmedian(values)) if np.isfinite(values).any() else float("nan")
 
 
 def _band_correlation(med, ee):
-    # Pearson r between the band-median shift and the sensor.
+    # r de Pearson entre o shift mediano da banda e o sensor.
+
     ok = np.isfinite(med) & np.isfinite(ee)
     if ok.sum() < 2 or np.ptp(ee[ok]) == 0 or np.ptp(med[ok]) == 0:
         return float("nan")
@@ -21,7 +23,8 @@ def _band_correlation(med, ee):
 
 
 def stage_full(res):
-    # Screen every valid position and compare each band with the sensor.
+    # Rastrear todas as posições válidas e comparar cada banda com o sensor.
+
     shift, r_peak = res["shift"], res["r_peak"]
     at_limit, pos, ee = res["at_limit"], res["position_m"], res["electrical"]
     usable = (r_peak >= R_MIN) & ~at_limit
@@ -41,11 +44,12 @@ def stage_full(res):
         if not m.any():
             continue
         u, s, r = usable[:, m], shift[:, m], r_peak[:, m]
-        # Usability snapshot at the warm peak, where the mask is most restrictive.
+
+        # Instantâneo de usabilidade no pico quente, onde a máscara é mais restritiva.
         u_warm = u[t_warm]
 
-        # Per-position response against the sensor. Positions with too few
-        # usable instants, or no variation, are skipped.
+        # Resposta por posição contra o sensor. Posições com poucos instantes
+        # utilizáveis, ou sem variação, são ignoradas.
         rT = []
         for j in range(u.shape[1]):
             ok = u[:, j]
@@ -57,12 +61,13 @@ def stage_full(res):
                 continue
             rT.append(pearsonr(ee[ok], s[ok, j])[0])
 
-        # Band median at each instant. Unlike the per-position r(T), it uses a
-        # common time support, so it shows when the mask is censoring the band.
+        # Mediana da banda em cada instante. Ao contrário do r(T) por posição, usa um
+        # suporte temporal comum, pelo que mostra quando a máscara está a censurar a banda.
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             med = np.nanmedian(np.where(u, s, np.nan), axis=1)
-        # Agreement with the band median at the same instant.
+
+        # Concordância com a mediana da banda no mesmo instante.
         diff = np.abs(s - med[:, None]) <= 5
         within5 = float(np.mean(diff[u])) if u.any() else float("nan")
 

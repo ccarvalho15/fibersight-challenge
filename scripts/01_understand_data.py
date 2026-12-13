@@ -1,5 +1,5 @@
-import h5py  # to open HDF5 files
-import numpy as np  # for numerical operations on arrays
+import h5py  # abrir ficheiros HDF5
+import numpy as np  # operações numéricas sobre arrays
 import pandas as pd
 
 from axis.time import axis_time
@@ -10,32 +10,32 @@ from common import title
 
 
 def show_information(name, obj):
-    if not isinstance(obj, h5py.Dataset):  # if the object is not a dataset
-        return  # skip it and move on
+    if not isinstance(obj, h5py.Dataset):  # se o objeto não for um dataset
+        return  # ignorar e continuar
 
-    print(f"\nDataset: {name}")  # print the dataset path
-    print(f"  shape:       {obj.shape}")  # array dimensions
-    print(f"  dtype:       {obj.dtype}")  # data type
+    print(f"\nDataset: {name}")  # imprimir o caminho do dataset
+    print(f"  shape:       {obj.shape}")  # dimensões do array
+    print(f"  dtype:       {obj.dtype}")  # tipo de dados
     print(
         f"  chunks:      {obj.chunks}"
-    )  # how the data is split internally into blocks
-    print(f"  compression: {obj.compression}")  # compression algorithm, if any
-    print(f"  attributes:  {dict(obj.attrs)}")  # attributes
+    )  # como os dados são divididos internamente em blocos
+    print(f"  compression: {obj.compression}")  # algoritmo de compressão, se existir
+    print(f"  attributes:  {dict(obj.attrs)}")  # atributos
 
-    limit = 5  # maximum number of values to read per dimension
-    slices = []  # one slice per dimension
+    limit = 5  # número máximo de valores a ler por dimensão
+    slices = []  # uma slice por dimensão
     for size in obj.shape:
         slices.append(
             slice(0, min(limit, size))
-        )  # read from the start up to 5 (or the size, if smaller)
-    corner = tuple(slices)  # convert the list into a tuple, as h5py expects
+        )  # ler desde o início até 5 (ou o tamanho, se for menor)
+    corner = tuple(slices)  # converter a lista num tuplo, como o h5py espera
 
-    try:  # try to run the following block
-        sample = obj[corner]  # read only the "corner" of the dataset
+    try:  # tentar executar o bloco seguinte
+        sample = obj[corner]  # ler apenas o "canto" do dataset
         if name.endswith("Timestamps"):
             dates = pd.to_datetime(np.ravel(sample), unit="s", utc=True).tz_convert(
                 "Europe/Lisbon"
-            )  # epoch seconds to datetime (Lisbon time)
+            )  # segundos epoch para datetime (hora de Lisboa)
             print(
                 f"  corner (Europe/Lisbon): {dates.strftime('%Y-%m-%d %H:%M:%S').tolist()}"
             )
@@ -48,11 +48,11 @@ def show_information(name, obj):
 def main():
     with h5py.File(PATH, "r") as f:
         title("STRUCTURE")
-        # Walk every dataset and print its metadata plus a small corner preview.
+        # Percorrer todos os datasets e imprimir os metadados e uma pequena pré-visualização do canto.
         f.visititems(show_information)
 
-        # Load the cube axes and the sensor once; the axis checks reuse them.
-        tp = f["Trace/POINTS_380:2264"]  # considering (axis 0, axis 1, axis 2)
+        # Carregar os eixos do cubo e o sensor uma só vez; as verificações dos eixos reutilizam-nos.
+        tp = f["Trace/POINTS_380:2264"]  # considerando (eixo 0, eixo 1, eixo 2)
         tt = f["Trace/Timestamps"][0, :]
         et = f["Electrical/Timestamps"][0, :]
         ee = f["Electrical/Electrical"][0, :]

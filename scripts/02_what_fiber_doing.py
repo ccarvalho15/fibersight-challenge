@@ -38,8 +38,8 @@ def main():
     )
     args = ap.parse_args()
 
-    # Full-fiber mode: compute or load every valid position, screen the bands,
-    # then collapse the result to the good zone for Stages 2-5.
+    # Modo fibra completa: calcular ou carregar todas as posições válidas, rastrear as bandas,
+    # e depois reduzir o resultado à boa zona para as etapas 2-5.
     if args.full:
         if args.recompute:
             title("STAGE 1 :: FULL-FIBER SHIFT(t, z)")
@@ -60,7 +60,7 @@ def main():
         stage_full(res_full)
         res = prepare_results(subset_good(res_full))
     else:
-        # Default mode: only the good zone is computed or loaded.
+        # Modo predefinido: apenas a boa zona é calculada ou carregada.
         if args.recompute:
             title("STAGE 1 :: SHIFT(t, z) AGAINST THE COLD INSTANT")
             with h5py.File(PATH, "r") as f:
@@ -75,7 +75,7 @@ def main():
 
         res = load_results(CACHE)
 
-    # Stages 2-5 all use the prepared good-zone matrices.
+    # As etapas 2-5 usam todas as matrizes preparadas da boa zona.
     title("STAGE 2 :: SHIFT OVER TIME AND POSITION")
     stage_overview(res)
 
@@ -91,7 +91,7 @@ def main():
     title("FIGURES")
     temperature_map(res)
 
-    # Block here until the figure window is closed.
+    # Bloquear aqui até a janela da figura ser fechada.
     plt.show()
 
 

@@ -11,11 +11,12 @@ from config import BLOCK, CACHE, GOOD, MAX_SHIFT, MIN_USABLE_PER_TIME, POS_START
 def estimate_shift_block(
     spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX_SHIFT
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    # Estimate one lag and its Pearson r per instant for a block of positions.
+
+    # Estimar um lag e o respetivo r de Pearson por instante para um bloco de posições.
     spec = np.asarray(spec, dtype=np.float64)
     ref = np.asarray(ref, dtype=np.float64)
 
-    # Remove each spectrum's mean so the correlation is a Pearson r.
+    # Subtrair a média a cada espectro para que a correlação seja um r de Pearson.
     spec = spec - spec.mean(axis=1, keepdims=True)
     ref = ref - ref.mean()
 
@@ -24,35 +25,35 @@ def estimate_shift_block(
 
     n_times = spec.shape[0]
     if norm_ref == 0:
-        # A flat reference has no defined correlation.
+        # Uma referência plana não tem correlação definida.
         nan = np.full(n_times, np.nan, dtype=np.float32)
         return nan, nan.copy(), nan.copy(), np.zeros(n_times, dtype=bool)
 
-    # Cross-correlation via FFT: irfft(FFT(spec) * conj(FFT(ref))).
-    # n_fft >= 2*n_freq-1 avoids wrap-around between neighbouring spectra.
+    # Correlação cruzada via FFT: irfft(FFT(spec) * conj(FFT(ref))).
+    # n_fft >= 2*n_freq-1 evita a repetição circular entre espectros vizinhos.
     n_fft = next_fast_len(2 * spec.shape[1] - 1)
     spec_fft = rfft(spec, n=n_fft, axis=1)
     ref_fft = rfft(ref, n=n_fft)
     corr = irfft(spec_fft * np.conj(ref_fft), n=n_fft, axis=1)
 
-    # Dividing by the norms turns the raw overlap into a Pearson correlation.
+    # Dividir pelas normas transforma a sobreposição bruta numa correlação de Pearson.
     with np.errstate(invalid="ignore", divide="ignore"):
         corr = corr / (norm_spec[:, None] * norm_ref)
 
-    # In the circular output, negative lags sit at the end of the array.
-    # Keep lag 0, positive 1..max_shift, and negative -max_shift..-1.
+    # Na saída circular, os lags negativos ficam no fim do array.
+    # Manter o lag 0, os positivos 1..max_shift e os negativos -max_shift..-1.
     lag_cols = np.r_[0 : max_shift + 1, n_fft - max_shift : n_fft]
     lag_values = np.r_[0 : max_shift + 1, -max_shift:0].astype(np.int16)
     window = corr[:, lag_cols]
 
-    # Best lag and its correlation for every instant.
+    # Melhor lag e respetiva correlação para cada instante.
     best = np.argmax(window, axis=1)
     shift = lag_values[best].astype(np.float32)
     r_peak = window[np.arange(n_times), best].astype(np.float32)
     r_zero = corr[:, 0].astype(np.float32)
     at_limit = np.abs(shift) >= (max_shift - 0.5)
 
-    # A spectrum with zero variance has no defined correlation.
+    # Um espectro com variância zero não tem correlação definida.
     bad = norm_spec == 0
     shift[bad] = np.nan
     r_peak[bad] = np.nan
@@ -62,39 +63,41 @@ def estimate_shift_block(
     return shift, r_peak, r_zero, at_limit
 
 def prepare_results(res):
-    # Derive the quantities shared by the good-zone stages.
-    # Work on a copy so the cached arrays are not modified.
+    # Calcular as quantidades partilhadas pelas etapas da boa zona.
+    # Trabalhar sobre uma cópia para não alterar os arrays em cache.
     res = dict(res)
 
-    # Keep only estimates with a strong enough peak and not pinned at the edge.
+    # Manter apenas estimativas com um pico suficientemente forte e não fixadas no limite.
     res["usable"] = (res["r_peak"] >= R_MIN) & ~res["at_limit"]
     masked = np.where(res["usable"], res["shift"], np.nan)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        # One median shift per instant, ignoring NaN positions.
+
+        # Um shift mediano por instante, ignorando posições NaN.
         res["shift_med"] = np.nanmedian(masked, axis=1)
     res["n_usable"] = res["usable"].sum(axis=1)
-    # Do not use instants with too few valid positions.
+
+    # Não usar instantes com poucas posições válidas.
     res["shift_med"][res["n_usable"] < MIN_USABLE_PER_TIME] = np.nan
 
-    # Global sensitivity (bins/ºC): good-zone median shift vs electrical sensor.
+    # Sensibilidade global (bins/°C): shift mediano da boa zona vs sensor elétrico.
     ok = np.isfinite(res["shift_med"]) & np.isfinite(res["electrical"])
     res["slope"], _ = np.polyfit(res["electrical"][ok], res["shift_med"][ok], 1)
     return res
 
 
 def load_results(cache=CACHE):
-    # Load the good-zone cache and derive the shared quantities.
+    # Carregar a cache da boa zona e calcular as quantidades partilhadas.
     return prepare_results(dict(np.load(cache)))
 
 
 def load_full(cache):
-    # Load the full-fiber cache without collapsing it to a median shift.
+    # Carregar a cache da fibra completa sem a reduzir a um shift mediano.
     return dict(np.load(cache))
 
 
 def subset_good(res):
-    # Keep only the good-zone columns of a full-fiber result.
+    # Manter apenas as colunas da boa zona de um resultado da fibra completa.
     good = res["good"]
     out = dict(res)
     for key in ("shift", "r_peak", "at_limit"):
@@ -106,7 +109,7 @@ def subset_good(res):
 
 
 def _ranges(mask):
-    # Return the contiguous True runs as [(start, end), ...].
+    # Devolver as sequências contínuas de True como [(início, fim), ...].
     idx = np.flatnonzero(mask)
     if idx.size == 0:
         return []
@@ -117,10 +120,11 @@ def _ranges(mask):
 
 
 def _compute(tp, tt, ee, cache, ranges, block, **extra):
-    # Compute shift(t, z) for contiguous position ranges and save the cache.
+    # Calcular shift(t, z) para intervalos contíguos de posições e guardar a cache.
     t0 = time.time()
     t_cold, t_warm = int(np.nanargmin(ee)), int(np.nanargmax(ee))
-    # Flatten the contiguous ranges into one position index vector.
+
+    # Achatar os intervalos contíguos num único vetor de índices de posição.
     positions = (
         np.concatenate([np.arange(a, b + 1) for a, b in ranges]).astype(np.int32)
         if ranges
@@ -128,21 +132,23 @@ def _compute(tp, tt, ee, cache, ranges, block, **extra):
     )
     n_t, n_p = tp.shape[1], positions.size
 
-    # Output matrices: one row per instant, one column per position.
+    # Matrizes de saída: uma linha por instante, uma coluna por posição.
     shift = np.full((n_t, n_p), np.nan, np.float32)
     r_peak = np.full_like(shift, np.nan)
     at_limit = np.zeros((n_t, n_p), bool)
 
     col = 0
     for a, b in ranges:
-        # Reference: cold spectrum of every position in this range.
+        # Referência: espectro frio de cada posição deste intervalo.
         ref = np.asarray(tp[:, t_cold, a : b + 1], dtype=np.float64)
         for s in range(a, b + 1, block):
             e = min(s + block, b + 1)
-            # Slice on the position axis, not fancy indexing: much faster in HDF5.
+
+            # Fazer slicing no eixo das posições, não indexação fancy: muito mais rápido no HDF5.
             blk = np.asarray(tp[:, :, s:e], dtype=np.float32)
             for k in range(e - s):
-                # blk[:, :, k].T -> (n_time, n_freq); ref[:, s-a+k] -> (n_freq,).
+
+                # blk[:, :, k].T -> (n_tempo, n_freq); ref[:, s-a+k] -> (n_freq,).
                 sft, rpk, _, lim = estimate_shift_block(
                     blk[:, :, k].T, ref[:, s - a + k]
                 )
@@ -153,7 +159,8 @@ def _compute(tp, tt, ee, cache, ranges, block, **extra):
             print(f"  {col:4d}/{n_p} positions", flush=True)
 
     Path(cache).parent.mkdir(parents=True, exist_ok=True)
-    # The cache contains the matrix, its axes, and the instants used as reference.
+
+    # A cache contém a matriz, os eixos e os instantes usados como referência.
     np.savez_compressed(
         cache,
         shift=shift,
@@ -171,15 +178,16 @@ def _compute(tp, tt, ee, cache, ranges, block, **extra):
 
 
 def compute_shifts(tp, tt, ee, cache, good, block=BLOCK):
-    # Compute shift(t, z) for the good zone and save the cache.
+    # Calcular shift(t, z) para a boa zona e guardar a cache.
     a, b = good
     _compute(tp, tt, ee, cache, [(a, b)], block)
 
 
 def compute_shifts_full(tp, tt, ee, cache, block=BLOCK):
-    # Compute shift(t, z) for every position valid at the cold reference.
+    # Calcular shift(t, z) para todas as posições válidas na referência fria.
     t_cold = int(np.nanargmin(ee))
-    # Same validity rule as Task 1: constant or saturated at the cold instant.
+
+    # Mesma regra de validade da Tarefa 1: constante ou saturada no instante frio.
     vec = np.asarray(tp[:, t_cold, :], dtype=np.float32)
     is_const = vec.std(axis=0) == 0
     is_sat = (vec >= vec.max()).mean(axis=0) > 0.99
@@ -191,7 +199,7 @@ def compute_shifts_full(tp, tt, ee, cache, block=BLOCK):
         if ranges
         else np.array([], dtype=int)
     )
-    # Store the good-zone mask with the cache so it can be subset later.
+    # Guardar a máscara da boa zona na cache para poder ser filtrada mais tarde.
     good = (saved >= GOOD[0]) & (saved <= GOOD[1])
     print(f"  valid positions: {valid.sum()} of {valid.size} | good: {good.sum()}")
     _compute(tp, tt, ee, cache, ranges, block, good=good)

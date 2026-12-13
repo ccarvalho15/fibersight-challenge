@@ -3,12 +3,15 @@ import numpy as np
 
 def stage_overview(res):
     usable, n_usable = res["usable"], res["n_usable"]
-    # Fraction of all position-time estimates that pass r >= R_MIN and are not at the edge.
+
+    # Fração de todas as estimativas posição-tempo que passam r >= R_MIN e não estão no limite.
     print(f"usable estimates: {usable.mean():.1%} of position-time pairs")
-    # Per instant: how many positions have a usable estimate.
+
+    # Por instante: quantas posições têm uma estimativa utilizável.
     print(
         f"usable positions per instant: median {np.median(n_usable):.0f} of {usable.shape[1]} "
         f"| min {n_usable.min()} | max {n_usable.max()}"
     )
-    # Fraction of estimates pinned at +/-MAX_SHIFT (censored, not measured).
+
+    # Fração de estimativas fixadas em +/-MAX_SHIFT (censuradas, não medidas).
     print(f"at-limit fraction: {res['at_limit'].mean():.2%}")
