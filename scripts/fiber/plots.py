@@ -87,25 +87,3 @@ def temperature_map(res):
         "Inferred temperature along the good zone", fontsize=13, fontweight="bold"
     )
     fig.savefig("figures/temperature_map.png", dpi=300, bbox_inches="tight")
-
-
-
-def plot_spatial(res, sp, window=50):
-    """Sensibilidade, correlação e lag por posição."""
-    pos = res["position_m"]
-    panels = [("slope", "Sensibilidade (bins/°C)"),
-              ("rho", "Pearson r com o sensor"),
-              ("lag", "Lag (min)")]
-    fig, axes = plt.subplots(3, 1, figsize=(12, 8), sharex=True, layout="constrained")
-    for ax, (key, label) in zip(axes, panels):
-        y = sp[key]
-        ax.plot(pos, y, lw=0.5, color="0.65", label="por posição")
-        med = pd.Series(y).rolling(window, center=True, min_periods=10).median()
-        ax.plot(pos, med, lw=1.6, color="C0", label=f"mediana móvel ({window} m)")
-        ax.set_ylabel(label)
-        ax.grid(alpha=0.3)
-    axes[0].axhline(res["slope"], color="k", ls="--", lw=0.8, label="slope global")
-    axes[0].legend(ncol=3, fontsize=8)
-    axes[2].set_xlabel("Posição (m)")
-    fig.suptitle("Resposta espacial da fibra ao sensor", fontsize=13, fontweight="bold")
-    fig.savefig("figures/task2_spatial.png", dpi=300, bbox_inches="tight")

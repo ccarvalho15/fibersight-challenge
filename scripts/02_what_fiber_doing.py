@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 
 from config import BLOCK, CACHE, FULL_CACHE, GOOD, PATH
 from common import title
-from fiber.plots import temperature_map, plot_spatial
+from fiber.plots import temperature_map
 from fiber.quality import stage_overview
 from fiber.screen import stage_full
 from fiber.sensor import stage_map, stage_temperature
@@ -35,11 +35,9 @@ def main():
     ap.add_argument(
         "--full",
         action="store_true",
-        help="screen every valid position; use with --recompute the first time (~6 min)",
+        help="screen every valid position; use with --recompute the first time (~5 min)",
     )
     args = ap.parse_args()
-
-    screen_rows = None  # só existe com --full
 
     if args.full:
         if args.recompute:
@@ -58,7 +56,7 @@ def main():
 
         res_full = load_full(FULL_CACHE)
         title("STAGE 1b :: FULL-FIBER SCREENING")
-        screen_rows = stage_full(res_full)  # agora devolve as linhas da tabela
+        stage_full(res_full)
         res = prepare_results(subset_good(res_full))
     else:
         if args.recompute:
@@ -79,7 +77,7 @@ def main():
     stage_overview(res)
 
     title("STAGE 3 :: SPATIAL RESPONSE")
-    spatial = stage_spatial(res)  # agora devolve slope, rho, lag por posição
+    stage_spatial(res)
 
     title("STAGE 4 :: SHIFT VS ELECTRICAL SENSOR")
     stage_temperature(res)
@@ -88,10 +86,9 @@ def main():
     stage_map(res)
 
     title("FIGURES")
-    temperature_map(res)  
-    plot_spatial(res, spatial)
+    temperature_map(res)
 
-    plt.show()  # um único show no fim, mostra todas as figuras de uma vez
+    plt.show()
 
 
 if __name__ == "__main__":

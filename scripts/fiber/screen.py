@@ -1,6 +1,8 @@
 import warnings
+
 import numpy as np
 from scipy.stats import pearsonr
+
 from config import MIN_USABLE_SCREEN, R_MIN, SCREEN_BANDS_M
 
 
@@ -10,16 +12,26 @@ def _median(values):
     return float(np.nanmedian(values)) if np.isfinite(values).any() else float("nan")
 
 
+def _band_correlation(med, ee):
+    """Pearson r between the band-median shift and the sensor."""
+    ok = np.isfinite(med) & np.isfinite(ee)
+    if ok.sum() < 2 or np.ptp(ee[ok]) == 0 or np.ptp(med[ok]) == 0:
+        return float("nan")
+    return float(pearsonr(ee[ok], med[ok])[0])
+
+
 def stage_full(res):
     """Screen every valid position and compare each band with the sensor."""
     shift, r_peak = res["shift"], res["r_peak"]
     at_limit, pos, ee = res["at_limit"], res["position_m"], res["electrical"]
     usable = (r_peak >= R_MIN) & ~at_limit
+    t_warm = int(res["t_warm"])
 
     print("Full-fiber screening (usable = r >= 0.3 and not at the ±75 limit)\n")
     header = (
-        f"{'Band (m)':12s} {'n':>5s} {'fit':>5s} {'usable':>8s} "
-        f"{'r_peak':>8s} {'r(T)':>7s} {'±5':>7s} {'at-limit':>9s}"
+        f"{'Band (m)':12s} {'n':>5s} {'fit':>5s} {'usable':>8s} {'warm':>7s} "
+        f"{'warm shift':>11s} {'r_peak':>8s} {'r(T)pos':>8s} {'r(T)band':>9s} "
+        f"{'±5':>7s} {'at-limit':>9s}"
     )
     print(header)
     print("-" * len(header))
@@ -29,11 +41,11 @@ def stage_full(res):
         if not m.any():
             continue
         u, s, r = usable[:, m], shift[:, m], r_peak[:, m]
+        u_warm = u[t_warm]
 
         # Per-position response against the sensor. Positions with too few
         # usable instants, or no variation, are skipped.
         rT = []
-        rows = []
         for j in range(u.shape[1]):
             ok = u[:, j]
             if (
@@ -44,28 +56,30 @@ def stage_full(res):
                 continue
             rT.append(pearsonr(ee[ok], s[ok, j])[0])
 
-        # Consistency of the band at each instant: distance to its median.
+        # Band median at each instant. Unlike the per-position r(T), it uses a
+        # common time support, so it shows when the mask is censoring the band.
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             med = np.nanmedian(np.where(u, s, np.nan), axis=1)
         diff = np.abs(s - med[:, None]) <= 5
         within5 = float(np.mean(diff[u])) if u.any() else float("nan")
-        rows.append(dict(name=name, usable=u.mean(), r_peak=_median(r[u]),
-                 rT=_median(rT), within5=within5))
+
         print(
             f"{name:12s} {int(m.sum()):5d} {len(rT):5d} {u.mean():8.1%} "
-            f"{_median(r[u]):8.3f} {_median(rT):7.3f} {within5:7.1%} "
+            f"{u_warm.mean():7.1%} {_median(s[t_warm][u_warm]):+11.1f} "
+            f"{_median(r[u]):8.3f} {_median(rT):8.3f} "
+            f"{_band_correlation(med, ee):9.3f} {within5:7.1%} "
             f"{at_limit[:, m].mean():9.2%}"
         )
 
     print(
-        f"\nr(T) = median over positions of the per-position Pearson r between "
-        f"shift(t) and the sensor; positions with fewer than {MIN_USABLE_SCREEN} "
-        f"usable instants are skipped (see fit)."
+        "\nwarm = fraction of positions usable at the warm peak; "
+        "warm shift = median shift among those positions. "
+        "r(T)pos = median per-position Pearson r against the sensor; "
+        "r(T)band = Pearson r of the band-median shift against the sensor. "
+        "They differ when usability is censored in time."
     )
     print(
         "±5 = fraction of usable estimates within ±5 bins of the band median "
-        "at the same instant; it measures internal consistency, not accuracy."
+        "at the same instant; at-limit = fraction pinned at the ±75 edge."
     )
-
-    return rows
