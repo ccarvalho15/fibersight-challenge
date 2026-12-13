@@ -79,6 +79,7 @@ def temperature_map(res):
     # position so the horizontal striping is easier to read. All estimates are
     # shown; the medians still use only r >= R_MIN and non-boundary lags.
     T_map = inferred_temperature(res)
+    # Display-only smoothing; the statistics use the unsmoothed map.
     T_plot = (
         pd.DataFrame(T_map.T)
         .rolling(SMOOTH_POS, center=True, min_periods=2)
@@ -96,6 +97,7 @@ def temperature_map(res):
     sensor_lo = float(np.nanmin(ee)) - 0.2
     sensor_hi = float(np.nanmax(ee)) + 0.2
 
+    # Top panel: sensor reference. Bottom panel: inferred temperature map.
     fig = plt.figure(figsize=(12, 7.6), constrained_layout=True)
     gs = fig.add_gridspec(2, 2, height_ratios=[1, 4.2], width_ratios=[1, 0.025])
     ax_t = fig.add_subplot(gs[0, 0])
@@ -133,6 +135,7 @@ def temperature_map(res):
     cbar = fig.colorbar(im, cax=cax)
     cbar.set_label("Inferred temperature (ºC)")
 
+    # Mark the cold and warm reference instants on both panels.
     for ax in (ax_t, ax_m):
         ax.axvline(t_cold, color="0.25", ls="--", lw=0.8, alpha=0.8)
         ax.axvline(t_warm, color="0.25", ls="--", lw=0.8, alpha=0.8)

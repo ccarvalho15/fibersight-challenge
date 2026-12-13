@@ -13,6 +13,7 @@ def stage_spatial(res):
     )
     dt_s = float(np.median(np.diff(res["times"])))
     n = shift.shape[1]
+    # Per-position fit arrays; NaN where a position has too few usable instants.
     slope, rho, lag = (np.full(n, np.nan) for _ in range(3))
     # Per-position response: slope (bins/°C), Pearson r and lag (min).
     for j in range(n):
@@ -20,6 +21,7 @@ def stage_spatial(res):
         # Skip positions with too few usable instants or a constant sensor.
         if ok.sum() < 200 or np.ptp(ee[ok]) == 0:
             continue
+        # Linear fit of shift against the sensor, plus its Pearson r.
         slope[j] = np.polyfit(ee[ok], shift[ok, j], 1)[0]
         rho[j] = pearsonr(ee[ok], shift[ok, j])[0]
         lag[j] = cross_lag(np.where(ok, shift[:, j], np.nan), ee, dt_s)

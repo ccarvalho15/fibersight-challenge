@@ -48,8 +48,10 @@ def show_information(name, obj):
 def main():
     with h5py.File(PATH, "r") as f:
         title("STRUCTURE")
-        f.visititems(show_information)  # walk all groups and datasets
+        # Walk every dataset and print its metadata plus a small corner preview.
+        f.visititems(show_information)
 
+        # Load the cube axes and the sensor once; the axis checks reuse them.
         tp = f["Trace/POINTS_380:2264"]  # considering (axis 0, axis 1, axis 2)
         tt = f["Trace/Timestamps"][0, :]
         et = f["Electrical/Timestamps"][0, :]

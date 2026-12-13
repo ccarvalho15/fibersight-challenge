@@ -8,6 +8,7 @@ def status(ok):
 
 
 def axis_time(tp, tt, et):
+    # Consecutive sampling intervals, used for the completeness checks below.
     dt = np.diff(tt)
     print(
         "Sampling interval (dt):\n"
@@ -27,6 +28,7 @@ def axis_time(tp, tt, et):
     )
     print(f"Trace and Electrical time base match: [{status(np.array_equal(tt, et))}]")
     print(f"Cube axis 1 matches timestamps: [{status(tp.shape[1] == len(tt))}]")
+    # A gap is any interval more than 1.5 times the median interval.
     print(f"Large gaps (dt > 1.5x median): {int(np.sum(dt > 1.5 * np.median(dt)))}")
     print(
         "Time range (Europe/Lisbon):\n"
@@ -35,6 +37,7 @@ def axis_time(tp, tt, et):
         f"  duration: {(tt[-1] - tt[0]) / 3600:.2f} h"
     )
 
+    # One histogram bin per whole second across the observed interval range.
     bins = np.arange(np.floor(dt.min()) - 0.5, np.ceil(dt.max()) + 0.5 + 1, 1)
     fig, ax = plt.subplots(figsize=(13 / 2, 4.5))
     fig.suptitle(

@@ -11,7 +11,7 @@ from config import BLOCK, CACHE, GOOD, MAX_SHIFT, MIN_USABLE_PER_TIME, POS_START
 def estimate_shift_block(
     spec: np.ndarray, ref: np.ndarray, max_shift: int = MAX_SHIFT
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-
+    # Estimate one lag and its Pearson r per instant for a block of positions.
     spec = np.asarray(spec, dtype=np.float64)
     ref = np.asarray(ref, dtype=np.float64)
 
@@ -63,6 +63,7 @@ def estimate_shift_block(
 
 def prepare_results(res):
     # Derive the quantities shared by the good-zone stages.
+    # Work on a copy so the cached arrays are not modified.
     res = dict(res)
 
     # Keep only estimates with a strong enough peak and not pinned at the edge.
@@ -119,6 +120,7 @@ def _compute(tp, tt, ee, cache, ranges, block, **extra):
     # Compute shift(t, z) for contiguous position ranges and save the cache.
     t0 = time.time()
     t_cold, t_warm = int(np.nanargmin(ee)), int(np.nanargmax(ee))
+    # Flatten the contiguous ranges into one position index vector.
     positions = (
         np.concatenate([np.arange(a, b + 1) for a, b in ranges]).astype(np.int32)
         if ranges
@@ -189,6 +191,7 @@ def compute_shifts_full(tp, tt, ee, cache, block=BLOCK):
         if ranges
         else np.array([], dtype=int)
     )
+    # Store the good-zone mask with the cache so it can be subset later.
     good = (saved >= GOOD[0]) & (saved <= GOOD[1])
     print(f"  valid positions: {valid.sum()} of {valid.size} | good: {good.sum()}")
     _compute(tp, tt, ee, cache, ranges, block, good=good)

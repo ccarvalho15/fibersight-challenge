@@ -7,6 +7,7 @@ from config import DISPLAY_SHIFT, MAX_SHIFT, POS_START, ZONES
 
 def spectral_shift(cold, warm, max_shift=MAX_SHIFT):
     # Return (shift in bins, r at best shift, r at zero shift).
+    # Remove each mean and normalise by the norms so the peak is a Pearson r.
     x, y = cold - cold.mean(), warm - warm.mean()
     norm = np.linalg.norm(x) * np.linalg.norm(y)
     if norm == 0:
@@ -30,7 +31,8 @@ def axis_frequency(tp, ee, is_valid):
     res = np.array([spectral_shift(cold[:, p], warm[:, p]) for p in pos])
     shift, r_best, r_zero = res.T
 
-    # Control: cold spectrum of p against the warm spectrum of ANOTHER position
+    # Control: cold spectrum of p against the warm spectrum of another position,
+    # 50 valid positions ahead.
     ctrl = np.array(
         [
             spectral_shift(cold[:, p], warm[:, pos[(i + 50) % len(pos)]])[1]
@@ -49,6 +51,7 @@ def axis_frequency(tp, ee, is_valid):
     ):
         lo, hi = ZONES[name]
         zones.append((f"{name} m", label, POS_START + lo, POS_START + hi))
+    # Aggregate each zone: median shift, agreement, correlations and edge fraction.
     stats = []
     for name, label, lo, hi in zones:
         m = (x_m >= lo) & (x_m <= hi)
@@ -109,6 +112,7 @@ def axis_frequency(tp, ee, is_valid):
     keep = np.abs(lags_all) <= DISPLAY_SHIFT
     lags = lags_all[keep]
 
+    # Correlate each valid cold spectrum with its own warm spectrum on the display grid.
     C = np.full((len(pos), len(lags)), np.nan)
     for k, p in enumerate(pos):
         x = cold[:, p] - cold[:, p].mean()
@@ -139,6 +143,7 @@ def axis_frequency(tp, ee, is_valid):
     invalid_lo, invalid_hi = ZONES["420-521"]
     good_lo, good_hi = ZONES["522-1024"]
     far_lo, _ = ZONES["1025-2263"]
+    # Grey band marks positions that are invalid at the cold instant.
     ax3.axvspan(
         POS_START + invalid_lo - 0.5,
         POS_START + invalid_hi + 0.5,
@@ -146,6 +151,7 @@ def axis_frequency(tp, ee, is_valid):
         zorder=0,
         label=f"invalid at cold ({POS_START + invalid_lo}-{POS_START + invalid_hi} m)",
     )
+    # Colour encodes the Pearson r at each position and lag.
     mesh = ax3.pcolormesh(
         x_full,
         lags,
@@ -157,6 +163,7 @@ def axis_frequency(tp, ee, is_valid):
         zorder=1,
     )
     ax3.plot(x_full, lag_line, color="w", lw=0.8, zorder=2, label="ridge (r ≥ 0.25)")
+    # Zero lag means no spectral shift.
     ax3.axhline(0, color="w", ls=":", lw=0.7, zorder=2)
     # Zone boundaries.
     ax3.axvline(POS_START + good_lo, color="w", ls="--", lw=0.7, zorder=2)

@@ -32,7 +32,8 @@ def axis_position(tp, ee, tt):
     idx = int(np.nanargmin(ee))  # minimum instant of electrical signal
     vec = tp[:, idx, :].astype(np.float32)  # (axis 0, axis 2)
 
-    # Find saturated or constant positions
+    # Find saturated or constant positions.
+    # Saturated means almost every frequency bin sits at the global maximum.
     is_const = vec.std(axis=0) == 0
     is_sat = (vec >= vec.max()).mean(axis=0) > 0.99
     is_invalid = is_const | is_sat
@@ -56,6 +57,7 @@ def axis_position(tp, ee, tt):
     # Correlation vs distance: if it drops fast, each point is independent
     lags = [d for d in DIST_TEST if d < seg.shape[1]]
     corr = [median_corr(seg, d) for d in lags]
+    # Shuffled-position reference for the same statistic.
     chance = median_corr(seg[:, np.random.default_rng(0).permutation(seg.shape[1])], 1)
     print("\nSpatial correlation (median):")
     for d, r in zip(lags, corr):
@@ -102,6 +104,7 @@ def axis_position(tp, ee, tt):
         fontstyle="italic",
     )
 
+    # Zone shading and labels used in all three panels.
     style = {
         "380-419": ("tab:orange", 0.10, "Low contrast, not used"),
         "420-521": ("tab:red", 0.15, "Invalid / saturated"),

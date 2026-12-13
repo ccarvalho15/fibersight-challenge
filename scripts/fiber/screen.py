@@ -41,6 +41,7 @@ def stage_full(res):
         if not m.any():
             continue
         u, s, r = usable[:, m], shift[:, m], r_peak[:, m]
+        # Usability snapshot at the warm peak, where the mask is most restrictive.
         u_warm = u[t_warm]
 
         # Per-position response against the sensor. Positions with too few
@@ -61,6 +62,7 @@ def stage_full(res):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             med = np.nanmedian(np.where(u, s, np.nan), axis=1)
+        # Agreement with the band median at the same instant.
         diff = np.abs(s - med[:, None]) <= 5
         within5 = float(np.mean(diff[u])) if u.any() else float("nan")
 
