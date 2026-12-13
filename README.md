@@ -244,55 +244,7 @@ Não converteria bins em Hz sem uma calibração de frequência, não estenderia
 
 A calibração do interrogador, a fibra de referência sem deformação e o modelo com alargamento/amplitude continuam em aberto na tabela de limites.
 
-**Informação preliminar para planear os testes.** O que se segue são valores de execuções preliminares e hipóteses; não são resultados validados.
-
-### Comparação com o sensor
-
-Para consolidar a boa zona como leitura de temperatura, compararia formalmente o shift mediano com o sensor elétrico e quantificaria a repetibilidade dos dois dias. As métricas a reportar são a correlação, a sensibilidade em bins/°C, o lag aparente e o r mediano no pico quente.
-
-Numa execução preliminar, os valores foram:
-
-| Medida                  | Valor                                       |
-| ------------------------ | ------------------------------------------- |
-| Correlação (n = 3041)   | **r = 0.966**                               |
-| Sensibilidade            | **5.33 bins/°C** (par frio/quente: 5.25)    |
-| Lag aparente             | **+48 min** (o shift atrasa-se em relação ao sensor) |
-| r mediano no pico quente | 0.30                                        |
-
-Os dois dias sobrepõem-se, pelo que a repetibilidade é visível; falta quantificá-la com uma métrica própria. Estes valores usam o sensor elétrico como referência e ainda não foram confirmados por uma referência independente. O lag pode significar que a fibra responde mais lentamente, ou que o sensor está mais próximo da fonte de calor; os dados atuais não permitem distinguir.
-
-### Diferenças ao longo da fibra
-
-Analisaria cada bloco de 50 m (r mediano, sensibilidade e lag), a estabilidade do bloco central 672-921 m e o efeito de bordo nas últimas três posições (1022-1024 m). Numa execução preliminar, cada bloco de 50 m tem um r mediano com a temperatura de 0.94-0.97, uma sensibilidade de 4.3-6.0 bins/°C e um lag de 44-61 min; o bloco central é o mais estável (5.3-5.7 bins/°C). As últimas três posições (1022-1024 m) são um efeito de bordo e devem ser ignoradas na interpretação.
-
-Estas diferenças são descritivas: os blocos de 50 m foram escolhidos para visualização e os valores por posição oscilam numa escala de 10-20 m. Os dados preliminares sugerem **uma zona contínua** com uma resposta ligeiramente irregular, não segmentos separados.
-
-**Triagem da fibra completa (preliminar).** O mesmo estimador foi executado em todas as 1782 posições válidas. `Utilizável` é a fração de estimativas posição-tempo que passam a máscara; `Utilizável no pico quente` é a fração de posições utilizáveis no pico quente, e `Shift mediano no pico quente` é o shift mediano entre essas posições. `r_peak mediano` é a mediana de `r_peak` sobre todas as estimativas utilizáveis, não apenas o pico quente. `r(T), por posição` é a mediana do r de Pearson de cada posição contra o sensor nos seus instantes utilizáveis, usando apenas posições com pelo menos 50 instantes utilizáveis (38 das 40 posições do campo próximo; todas as outras qualificam-se); `r(T), mediana da banda` correlaciona o shift mediano da banda com o sensor. Os dois diferem quando a máscara censura a metade quente.
-
-| Banda (m) | Posições | Utilizável | Utilizável no pico quente | Shift mediano no pico quente (bins) | r_peak mediano | r(T), por posição | r(T), mediana da banda |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 380-419 | 40 | 59.9% | 72.5% | −64.0 | 0.747 | −0.788 | −0.800 |
-| 522-1024 | 503 | 86.0% | 48.7% | **+36.0** | 0.457 | 0.957 | 0.966 |
-| 1025-1099 | 75 | 51.5% | 8.0% | +41.0 | 0.485 | 0.829 | 0.517 |
-| 1100-1199 | 100 | 33.6% | 2.0% | −40.0 | 0.447 | 0.885 | 0.132 |
-| 1200-2263 | 1064 | 34.2% | 0.9% | −39.5 | 0.443 | 0.851 | −0.517 |
-
-As frações no limite, por ordem das bandas, são 21.6%, 0.02%, 2.35%, 2.50% e 3.07%. Nesta execução preliminar, só a boa zona tem um shift mediano de banda que acompanha o sensor (r = 0.966). A banda 1025-1099 m é de transição: metade das estimativas são utilizáveis, mas apenas 8.0% no pico quente, e a correlação da mediana da banda é 0.52. Acima de 1100 m a mediana da banda não acompanha o sensor (r = 0.13 e −0.52), e o shift mediano no pico quente é −40.0 e −39.5 bins, oposto ao da boa zona. O r(T) elevado por posição no campo afastado é um efeito de seleção: é calculado apenas sobre as estimativas que sobrevivem à máscara, e quase nenhuma sobrevive no pico quente. A fronteira em 1024/1025 m é, portanto, um corte conservador numa transição gradual, não uma zona coerente escondida. Esta leitura é uma hipótese a testar com um teste de ponto de mudança.
-
-### Porque é que as zonas diferem
-
-Estas são hipóteses para explicar os padrões observados; os valores são preliminares.
-
-| Zona        | O que os dados mostram                                                                               | Razão provável                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 380-419 m   | Espectro plano; shift no limite da procura; r(T) por posição = −0.79; 21.6% em ±75                                 | Região de lançamento ou conetor, ou uma secção diferente da fibra      |
-| 420-521 m   | Saturada a frio; reduz-se a 420-501 m a quente                                                        | Reflexão forte ou secção coberta a levar o ADC ao limite               |
-| 522-1024 m  | Contraste elevado; +36 bins; r(T) da banda = 0.966; 86.0% utilizável                                               | Secção de sensoriamento uniforme e bem acoplada                        |
-| 1025-2263 m | 1025-1099: 51.5% utilizável, r(T) da banda = 0.52; >1100: r(T) da banda = 0.13/−0.52, mediana quente +41 / −40/−39.5 bins | Perda gradual de SNR, emendas/curvaturas, ou uma resposta que não se traduz |
-
-Os testes que distinguem estas hipóteses estão na tabela de prioridades: ponto de mudança (2), degrau controlado (3), OTDR, inspeção do conetor e histograma do ADC (4), e sondas independentes (5).
-
-O campo próximo e o bloco inválido podem ser uma única característica física vista de duas formas. As zonas diferem sobretudo na **qualidade do sinal**, não necessariamente na temperatura. Só a boa zona suporta uma leitura de temperatura. A banda 1025-1099 m é uma transição e não é usada quantitativamente; acima de 1100 m a mediana da banda não acompanha o sensor, pelo que o campo afastado não é "frio" — é não medido. Esta conclusão continua a ser uma hipótese.
+**Informação preliminar para planear os testes.** Foram executados testes preliminares que viriam a ser validados numa próxima fase. 
 
 ## Como usei ferramentas de IA
 
