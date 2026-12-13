@@ -202,15 +202,15 @@ A boa zona move-se como um bloco. Nas duas tardes quentes o shift mediano atinge
 </p>
 <p align="center"><em>Figura 4 - Sensor elétrico (referência) e temperatura inferida.</em></p>
 
-**Limite do modelo.** A correlação no melhor shift é 1.0 na referência e 0.30 no máximo quente. Deslocar o espectro frio reproduz bem a *posição* das características espectrais, mas apenas parte da sua *forma*. A máscara `r >= 0.3` não determina o resultado: no máximo quente só 49% das posições passam, mas o shift mediano continua a ser +36 bins. A escala absoluta do mapa usa os 5.33 bins/°C da comparação com o sensor e é indicativa até existir uma referência independente.
+**Limite do modelo.** A correlação no melhor shift é 1.0 na referência e 0.30 no máximo quente (par frio/quente). Deslocar o espectro frio reproduz bem a *posição* das características espectrais, mas apenas parte da sua *forma*. A máscara `r >= 0.3` não determina o resultado: no máximo quente só 49% das posições passam, mas o shift mediano continua a ser +36 bins. A escala absoluta do mapa usa os 5.33 bins/°C da comparação com o sensor e é indicativa até existir uma referência independente.
 
-**Âmbito.** O resultado principal desta entrega é o shift da boa zona; o mapa de temperatura (3.2) é uma leitura indicativa desse shift. A comparação formal com o sensor, a análise por blocos de 50 m, a triagem da fibra completa e as hipóteses para as diferenças entre zonas são verificações de apoio; os valores preliminares e os testes que faltam estão em [O que faria a seguir](#o-que-faria-a-seguir).
+**Âmbito.** O resultado principal desta entrega é o shift da boa zona; o mapa de temperatura (3.2) é uma leitura indicativa desse shift. A comparação com o sensor, a análise por blocos de 50 m, a triagem da fibra completa e as hipóteses para as diferenças entre zonas são verificações de apoio; os valores preliminares e a priorização dos testes estão em [O que faria a seguir](#o-que-faria-a-seguir).
 
 ---
 
 ## Limites e como os testaria
 
-O sensor elétrico é um único ponto. Pode validar a tendência temporal, a ordem de grandeza da resposta e a repetibilidade dos dois dias. Não consegue validar a distribuição espacial de temperatura, a calibração absoluta, nem a separação entre temperatura e deformação. Os valores numéricos citados nesta tabela vêm da execução preliminar descrita em [O que faria a seguir](#o-que-faria-a-seguir).
+O sensor elétrico é um único ponto. Pode validar a tendência temporal, a ordem de grandeza da resposta e a repetibilidade dos dois dias. Não consegue validar a distribuição espacial de temperatura, a calibração absoluta, nem a separação entre temperatura e deformação. Os valores da Tarefa 2 citados nesta tabela vêm da execução preliminar descrita em [O que faria a seguir](#o-que-faria-a-seguir).
 
 | Limite                                                                                     | Como o testaria                                                       |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -231,9 +231,9 @@ Estas verificações testariam até que ponto o resultado da boa zona generaliza
 
 | Prioridade | Verificação | Dados / esforço | Decisão que mudaria |
 |---|---|---|---|
-| 1 | Comparação formal entre o shift da boa zona e o sensor elétrico, incluindo a repetibilidade dos dois dias | `results/shift.npz`; horas | Se o shift pode ser usado como leitura de temperatura |
-| 2 | Ponto de mudança no campo da fibra completa, com varrimento do limiar, nulo baralhado, bootstrap por blocos e amplitude vs posição | `shift_full.npz` existente; horas | Se 1024/1025 m é uma fronteira real, e se a máscara `r ≥ 0.3` determina a conclusão |
-| 3 | Degrau de temperatura controlado | laboratório; dias | Separa temperatura, deformação e lag; dá uma calibração real em bins/°C |
+| 1 | Comparação formal entre o shift da boa zona e o sensor elétrico, incluindo a repetibilidade dos dois dias | `results/shift.npz`; horas | Se o shift pode ser usado como leitura de temperatura validada |
+| 2 | Ponto de mudança no campo da fibra completa, com varrimento do limiar, nulo baralhado, bootstrap por blocos e amplitude vs posição | `results/shift_full.npz` existente; horas | Se 1024/1025 m é uma fronteira real, e se a máscara `r ≥ 0.3` determina a conclusão |
+| 3 | Degrau de temperatura controlado | laboratório; dias | Separa temperatura e lag; com fibra de referência e medição independente de deformação, separa também deformação; dá uma calibração real em bins/°C |
 | 4 | OTDR, inspeção do conetor e do lançamento, histograma do ADC em bruto e atenuador conhecido | campo; dias | Confirma o passo de 1 m, a causa da saturação em 420-521 m e a transição em 1024/1025 m |
 | 5 | Sondas de temperatura independentes ao longo da fibra | campo; dias-semanas | Testa se um sensor pontual representa o mapa espacial |
 | 6 | Repetir a aquisição de 48 h | campo; semanas | Testa repetibilidade, deriva e efeitos de instalação |
@@ -242,11 +242,13 @@ Começaria pela comparação com o sensor e pelo ponto de mudança, porque usam 
 
 Não converteria bins em Hz sem uma calibração de frequência, não estenderia o mapa de temperatura ao campo afastado, nem afirmaria uma separação temperatura/deformação sem uma medição independente de deformação. As 503 posições também não são 503 amostras independentes.
 
+A calibração do interrogador, a fibra de referência sem deformação e o modelo com alargamento/amplitude continuam em aberto na tabela de limites.
+
 **Informação preliminar para planear os testes.** O que se segue são valores de execuções preliminares e hipóteses; não são resultados validados.
 
 ### Comparação com o sensor
 
-Para consolidar a boa zona como leitura de temperatura, compararia formalmente o shift mediano com o sensor elétrico e verificaria a repetibilidade dos dois dias. As métricas a reportar são a correlação, a sensibilidade em bins/°C, o lag aparente e o r mediano no pico quente.
+Para consolidar a boa zona como leitura de temperatura, compararia formalmente o shift mediano com o sensor elétrico e quantificaria a repetibilidade dos dois dias. As métricas a reportar são a correlação, a sensibilidade em bins/°C, o lag aparente e o r mediano no pico quente.
 
 Numa execução preliminar, os valores foram:
 
@@ -257,15 +259,15 @@ Numa execução preliminar, os valores foram:
 | Lag aparente             | **+48 min** (o shift atrasa-se em relação ao sensor) |
 | r mediano no pico quente | 0.30                                        |
 
-Estes valores usam o sensor elétrico como referência e ainda não foram confirmados por uma referência independente. O lag pode significar que a fibra responde mais lentamente, ou que o sensor está mais próximo da fonte de calor; os dados atuais não permitem distinguir.
+Os dois dias sobrepõem-se, pelo que a repetibilidade é visível; falta quantificá-la com uma métrica própria. Estes valores usam o sensor elétrico como referência e ainda não foram confirmados por uma referência independente. O lag pode significar que a fibra responde mais lentamente, ou que o sensor está mais próximo da fonte de calor; os dados atuais não permitem distinguir.
 
 ### Diferenças ao longo da fibra
 
-Analisaria cada bloco de 50 m (r mediano, sensibilidade e lag), a estabilidade do bloco central 672-921 m e o efeito de bordo nas últimas três posições (1022-1024 m). Numa execução preliminar, cada bloco de 50 m tem um r mediano com a temperatura de 0.94-0.97, uma sensibilidade de 4.3-6.0 bins/°C e um lag de 44-61 min; o bloco central é o mais estável (5.3-5.7 bins/°C).
+Analisaria cada bloco de 50 m (r mediano, sensibilidade e lag), a estabilidade do bloco central 672-921 m e o efeito de bordo nas últimas três posições (1022-1024 m). Numa execução preliminar, cada bloco de 50 m tem um r mediano com a temperatura de 0.94-0.97, uma sensibilidade de 4.3-6.0 bins/°C e um lag de 44-61 min; o bloco central é o mais estável (5.3-5.7 bins/°C). As últimas três posições (1022-1024 m) são um efeito de bordo e devem ser ignoradas na interpretação.
 
 Estas diferenças são descritivas: os blocos de 50 m foram escolhidos para visualização e os valores por posição oscilam numa escala de 10-20 m. Os dados preliminares sugerem **uma zona contínua** com uma resposta ligeiramente irregular, não segmentos separados.
 
-**Triagem da fibra completa (preliminar).** O mesmo estimador pode ser executado em todas as 1782 posições válidas. `Usable` é a fração de estimativas posição-tempo que passam a máscara; `warm` é a fração de posições utilizáveis no pico quente, e `warm shift` é o shift mediano entre essas posições. `r(T) per position` é a mediana do r de Pearson de cada posição contra o sensor nos seus instantes utilizáveis, usando apenas posições com pelo menos 50 instantes utilizáveis (38 das 40 posições do campo próximo; todas as outras qualificam-se); `r(T) band median` correlaciona o shift mediano da banda com o sensor. Os dois diferem quando a máscara censura a metade quente.
+**Triagem da fibra completa (preliminar).** O mesmo estimador foi executado em todas as 1782 posições válidas. `Utilizável` é a fração de estimativas posição-tempo que passam a máscara; `Utilizável no pico quente` é a fração de posições utilizáveis no pico quente, e `Shift mediano no pico quente` é o shift mediano entre essas posições. `r_peak mediano` é a mediana de `r_peak` sobre todas as estimativas utilizáveis, não apenas o pico quente. `r(T), por posição` é a mediana do r de Pearson de cada posição contra o sensor nos seus instantes utilizáveis, usando apenas posições com pelo menos 50 instantes utilizáveis (38 das 40 posições do campo próximo; todas as outras qualificam-se); `r(T), mediana da banda` correlaciona o shift mediano da banda com o sensor. Os dois diferem quando a máscara censura a metade quente.
 
 | Banda (m) | Posições | Utilizável | Utilizável no pico quente | Shift mediano no pico quente (bins) | r_peak mediano | r(T), por posição | r(T), mediana da banda |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -275,7 +277,7 @@ Estas diferenças são descritivas: os blocos de 50 m foram escolhidos para visu
 | 1100-1199 | 100 | 33.6% | 2.0% | −40.0 | 0.447 | 0.885 | 0.132 |
 | 1200-2263 | 1064 | 34.2% | 0.9% | −39.5 | 0.443 | 0.851 | −0.517 |
 
-As frações no limite são 21.6%, 0.02%, 2.35%, 2.50% e 3.07%. Nesta execução preliminar, só a boa zona tem um shift mediano de banda que acompanha o sensor (r = 0.966). A banda 1025-1099 m é de transição: metade das estimativas são utilizáveis, mas apenas 8.0% no pico quente, e a correlação da mediana da banda é 0.52. Acima de 1100 m a mediana da banda não acompanha o sensor (r = 0.13 e −0.52), e o shift mediano no pico quente é −40.0 e −39.5 bins, oposto ao da boa zona. O r(T) elevado por posição no campo afastado é um efeito de seleção: é calculado apenas sobre as estimativas que sobrevivem à máscara, e quase nenhuma sobrevive no pico quente. A fronteira em 1024/1025 m é, portanto, um corte conservador numa transição gradual, não uma zona coerente escondida. Esta leitura é uma hipótese a testar com um teste de ponto de mudança.
+As frações no limite, por ordem das bandas, são 21.6%, 0.02%, 2.35%, 2.50% e 3.07%. Nesta execução preliminar, só a boa zona tem um shift mediano de banda que acompanha o sensor (r = 0.966). A banda 1025-1099 m é de transição: metade das estimativas são utilizáveis, mas apenas 8.0% no pico quente, e a correlação da mediana da banda é 0.52. Acima de 1100 m a mediana da banda não acompanha o sensor (r = 0.13 e −0.52), e o shift mediano no pico quente é −40.0 e −39.5 bins, oposto ao da boa zona. O r(T) elevado por posição no campo afastado é um efeito de seleção: é calculado apenas sobre as estimativas que sobrevivem à máscara, e quase nenhuma sobrevive no pico quente. A fronteira em 1024/1025 m é, portanto, um corte conservador numa transição gradual, não uma zona coerente escondida. Esta leitura é uma hipótese a testar com um teste de ponto de mudança.
 
 ### Porque é que as zonas diferem
 
@@ -283,9 +285,9 @@ Estas são hipóteses para explicar os padrões observados; os valores são prel
 
 | Zona        | O que os dados mostram                                                                               | Razão provável                                                        |
 | ----------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 380-419 m   | Espectro plano; shift no limite da procura; r(T) = −0.79; 21.6% em ±75                                 | Região de lançamento ou conetor, ou uma secção diferente da fibra      |
+| 380-419 m   | Espectro plano; shift no limite da procura; r(T) por posição = −0.79; 21.6% em ±75                                 | Região de lançamento ou conetor, ou uma secção diferente da fibra      |
 | 420-521 m   | Saturada a frio; reduz-se a 420-501 m a quente                                                        | Reflexão forte ou secção coberta a levar o ADC ao limite               |
-| 522-1024 m  | Contraste elevado; +36 bins; r = 0.966; 86.0% utilizável                                               | Secção de sensoriamento uniforme e bem acoplada                        |
+| 522-1024 m  | Contraste elevado; +36 bins; r(T) da banda = 0.966; 86.0% utilizável                                               | Secção de sensoriamento uniforme e bem acoplada                        |
 | 1025-2263 m | 1025-1099: 51.5% utilizável, r(T) da banda = 0.52; >1100: r(T) da banda = 0.13/−0.52, mediana quente +41 / −40/−39.5 bins | Perda gradual de SNR, emendas/curvaturas, ou uma resposta que não se traduz |
 
 Os testes que distinguem estas hipóteses estão na tabela de prioridades: ponto de mudança (2), degrau controlado (3), OTDR, inspeção do conetor e histograma do ADC (4), e sondas independentes (5).
