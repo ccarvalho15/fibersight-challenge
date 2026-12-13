@@ -296,4 +296,4 @@ O campo próximo e o bloco inválido podem ser uma única característica físic
 
 ## Como usei ferramentas de IA
 
-Usei IA para estruturar a análise, escrever o código de visualização e rever este README. Também a usei para desafiar a minha interpretação (sensibilidade da janela de procura, o artefacto do campo próximo, o controlo do campo afastado), não para gerar resultados. Todos os números aqui apresentados foram produzidos pelos scripts deste repositório e reexecutados contra o HDF5. Verifiquei independentemente os instantes frio/quente, o bloco inválido, a tabela por zona, a correlação espacial e as etiquetas do eixo temporal.
+Usei IA para estruturar a análise, ajudar a escrever o código de visualização e rever este README. Também a usei para desafiar a minha interpretação, não para gerar resultados. Todos os números aqui apresentados foram produzidos pelos scripts deste repositório e reexecutados contra o HDF5. Verifiquei independentemente os instantes frio/quente, o bloco inválido, a tabela por zona, a correlação espacial e as etiquetas do eixo temporal.
