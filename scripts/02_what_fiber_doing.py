@@ -6,10 +6,9 @@ import matplotlib.pyplot as plt
 
 from config import BLOCK, CACHE, FULL_CACHE, GOOD, PATH
 from common import title
-from fiber.plots import temperature_map
 from fiber.quality import stage_overview
 from fiber.screen import stage_full
-from fiber.sensor import stage_map, stage_temperature
+from fiber.sensor import stage_map, stage_temperature, temperature_map
 from fiber.shift import (
     compute_shifts,
     compute_shifts_full,

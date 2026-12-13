@@ -6,7 +6,7 @@ from config import DISPLAY_SHIFT, MAX_SHIFT, POS_START, ZONES
 
 
 def spectral_shift(cold, warm, max_shift=MAX_SHIFT):
-    """Return (shift in bins, r at best shift, r at zero shift)."""
+    # Return (shift in bins, r at best shift, r at zero shift).
     x, y = cold - cold.mean(), warm - warm.mean()
     norm = np.linalg.norm(x) * np.linalg.norm(y)
     if norm == 0:
@@ -124,16 +124,16 @@ def axis_frequency(tp, ee, is_valid):
     C_full[pos] = C
     x_full = POS_START + np.arange(cold.shape[1])
 
-    # pico só dentro de ±75; o heatmap continua a mostrar ±200
+    # Peak search is limited to +/-75 bins; the heatmap still shows +/-200.
     search = np.abs(lags) <= MAX_SHIFT
     lag_best = lags[search][np.nanargmax(C[:, search], axis=1)]
     r_peak = np.nanmax(C[:, search], axis=1)
 
-    # linha da crista com NaN: corta no bloco inválido e onde o r é baixo
+    # Ridge line with NaNs: cut at the invalid block and where r is low.
     lag_line = np.full(n_positions, np.nan)
     lag_line[pos] = np.where(r_peak >= 0.25, lag_best, np.nan)
 
-    # ---------------------------------------------------------------- figura 2: heatmap
+    # ---------------------------------------------------------------- figure 2: heatmap
     fig2, ax3 = plt.subplots(figsize=(12, 5.5), layout="constrained")
     fig2.suptitle("Cold-warm cross-correlation surface", fontsize=13, fontweight="bold")
     invalid_lo, invalid_hi = ZONES["420-521"]
@@ -158,7 +158,7 @@ def axis_frequency(tp, ee, is_valid):
     )
     ax3.plot(x_full, lag_line, color="w", lw=0.8, zorder=2, label="ridge (r ≥ 0.25)")
     ax3.axhline(0, color="w", ls=":", lw=0.7, zorder=2)
-    # fronteiras das zonas
+    # Zone boundaries.
     ax3.axvline(POS_START + good_lo, color="w", ls="--", lw=0.7, zorder=2)
     ax3.axvline(POS_START + good_hi + 0.5, color="w", ls="--", lw=0.7, zorder=2)
     ax3.text(

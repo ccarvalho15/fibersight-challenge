@@ -7,13 +7,13 @@ from config import MIN_USABLE_SCREEN, R_MIN, SCREEN_BANDS_M
 
 
 def _median(values):
-    """Median of the finite values, or NaN when there are none."""
+    # Median of the finite values, or NaN when there are none.
     values = np.asarray(values, dtype=float)
     return float(np.nanmedian(values)) if np.isfinite(values).any() else float("nan")
 
 
 def _band_correlation(med, ee):
-    """Pearson r between the band-median shift and the sensor."""
+    # Pearson r between the band-median shift and the sensor.
     ok = np.isfinite(med) & np.isfinite(ee)
     if ok.sum() < 2 or np.ptp(ee[ok]) == 0 or np.ptp(med[ok]) == 0:
         return float("nan")
@@ -21,17 +21,17 @@ def _band_correlation(med, ee):
 
 
 def stage_full(res):
-    """Screen every valid position and compare each band with the sensor."""
+    # Screen every valid position and compare each band with the sensor.
     shift, r_peak = res["shift"], res["r_peak"]
     at_limit, pos, ee = res["at_limit"], res["position_m"], res["electrical"]
     usable = (r_peak >= R_MIN) & ~at_limit
     t_warm = int(res["t_warm"])
 
-    print("Full-fiber screening (usable = r >= 0.3 and not at the ±75 limit)\n")
+    print("Full-fiber screening (usable = r >= 0.3 and not at the +-75 limit)\n")
     header = (
         f"{'Band (m)':12s} {'n':>5s} {'fit':>5s} {'usable':>8s} {'warm':>7s} "
         f"{'warm shift':>11s} {'r_peak':>8s} {'r(T)pos':>8s} {'r(T)band':>9s} "
-        f"{'±5':>7s} {'at-limit':>9s}"
+        f"{'+-5':>7s} {'at-limit':>9s}"
     )
     print(header)
     print("-" * len(header))
@@ -80,6 +80,6 @@ def stage_full(res):
         "They differ when usability is censored in time."
     )
     print(
-        "±5 = fraction of usable estimates within ±5 bins of the band median "
-        "at the same instant; at-limit = fraction pinned at the ±75 edge."
+        "+-5 = fraction of usable estimates within ±5 bins of the band median "
+        "at the same instant; at-limit = fraction pinned at the +-75 edge."
     )

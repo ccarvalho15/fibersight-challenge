@@ -12,7 +12,7 @@ WARM_EDGE = 502  # first position valid at warm but saturated at cold
 
 
 def find_blocks(mask):
-    """Return [(start, end), ...] for each run of consecutive True values."""
+    # Return [(start, end), ...] for each run of consecutive True values.
     blocks, i = [], 0
     for value, group in groupby(mask):
         n = len(list(group))
@@ -23,7 +23,7 @@ def find_blocks(mask):
 
 
 def median_corr(data, lag):
-    """Median correlation between positions `lag` points apart."""
+    # Median correlation between positions `lag` points apart.
     r, _ = pearsonr(data[:, :-lag], data[:, lag:], axis=0)
     return float(np.nanmedian(r))
 
@@ -78,7 +78,7 @@ def axis_position(tp, ee, tt):
         .strftime("%Y-%m-%d %H:%M")
     )
     fig.text(
-        0.5, 0.965, f"Cold: {t} ({ee[idx]:.2f} °C)", fontsize=10, ha="center", va="top"
+        0.5, 0.965, f"Cold: {t} ({ee[idx]:.2f} ºC)", fontsize=10, ha="center", va="top"
     )
     a1.plot(pos, vec.mean(axis=0), lw=0.7)
     a1.set_ylabel("Mean level (a.u.)")

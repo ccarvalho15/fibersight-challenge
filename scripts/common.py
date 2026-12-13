@@ -9,12 +9,10 @@ def title(text):
 
 
 def cross_lag(x, y, dt_s, window=LAG_WINDOW):
-    """Lag de `x` face a `y`, em minutos, dentro de ±`window` amostras.
-
-    Positivo = `x` segue `y`. Os NaN de `x` são interpolados primeiro.
-    """
+    # Lag of x relative to y, in minutes, within +/- window samples.
+    # Positive means x follows y. NaNs in x are interpolated first.
     x = pd.Series(x).interpolate(limit_direction="both").to_numpy()
-    x = (x - x.mean()) / x.std()  # z-score: o pico passa a ser o Pearson r
+    x = (x - x.mean()) / x.std()  # z-score: the peak becomes the Pearson r
     y = (y - y.mean()) / y.std()
     corr = signal.correlate(x, y, mode="full", method="fft") / len(x)
     lags = signal.correlation_lags(len(x), len(y))
@@ -23,6 +21,6 @@ def cross_lag(x, y, dt_s, window=LAG_WINDOW):
 
 
 def inferred_temperature(res):
-    """T = T_cold + shift / slope, para todas as células."""
+    # T = T_cold + shift / slope for every cell.
     t_cold = res["electrical"][int(res["t_cold"])]
     return t_cold + res["shift"] / res["slope"]

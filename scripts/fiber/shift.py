@@ -61,10 +61,8 @@ def estimate_shift_block(
 
     return shift, r_peak, r_zero, at_limit
 
-
-# ----------------------------------------------------------------- load / prepare
 def prepare_results(res):
-    """Derive the quantities shared by the good-zone stages."""
+    # Derive the quantities shared by the good-zone stages.
     res = dict(res)
 
     # Keep only estimates with a strong enough peak and not pinned at the edge.
@@ -78,24 +76,24 @@ def prepare_results(res):
     # Do not use instants with too few valid positions.
     res["shift_med"][res["n_usable"] < MIN_USABLE_PER_TIME] = np.nan
 
-    # Global sensitivity (bins/°C): good-zone median shift vs electrical sensor.
+    # Global sensitivity (bins/ºC): good-zone median shift vs electrical sensor.
     ok = np.isfinite(res["shift_med"]) & np.isfinite(res["electrical"])
     res["slope"], _ = np.polyfit(res["electrical"][ok], res["shift_med"][ok], 1)
     return res
 
 
 def load_results(cache=CACHE):
-    """Load the good-zone cache and derive the shared quantities."""
+    # Load the good-zone cache and derive the shared quantities.
     return prepare_results(dict(np.load(cache)))
 
 
 def load_full(cache):
-    """Load the full-fiber cache without collapsing it to a median shift."""
+    # Load the full-fiber cache without collapsing it to a median shift.
     return dict(np.load(cache))
 
 
 def subset_good(res):
-    """Keep only the good-zone columns of a full-fiber result."""
+    # Keep only the good-zone columns of a full-fiber result.
     good = res["good"]
     out = dict(res)
     for key in ("shift", "r_peak", "at_limit"):
@@ -107,7 +105,7 @@ def subset_good(res):
 
 
 def _ranges(mask):
-    """Return the contiguous True runs as [(start, end), ...]."""
+    # Return the contiguous True runs as [(start, end), ...].
     idx = np.flatnonzero(mask)
     if idx.size == 0:
         return []
@@ -118,7 +116,7 @@ def _ranges(mask):
 
 
 def _compute(tp, tt, ee, cache, ranges, block, **extra):
-    """Compute shift(t, z) for contiguous position ranges and save the cache."""
+    # Compute shift(t, z) for contiguous position ranges and save the cache.
     t0 = time.time()
     t_cold, t_warm = int(np.nanargmin(ee)), int(np.nanargmax(ee))
     positions = (
@@ -171,13 +169,13 @@ def _compute(tp, tt, ee, cache, ranges, block, **extra):
 
 
 def compute_shifts(tp, tt, ee, cache, good, block=BLOCK):
-    """Compute shift(t, z) for the good zone and save the cache."""
+    # Compute shift(t, z) for the good zone and save the cache.
     a, b = good
     _compute(tp, tt, ee, cache, [(a, b)], block)
 
 
 def compute_shifts_full(tp, tt, ee, cache, block=BLOCK):
-    """Compute shift(t, z) for every position valid at the cold reference."""
+    # Compute shift(t, z) for every position valid at the cold reference.
     t_cold = int(np.nanargmin(ee))
     # Same validity rule as Task 1: constant or saturated at the cold instant.
     vec = np.asarray(tp[:, t_cold, :], dtype=np.float32)
