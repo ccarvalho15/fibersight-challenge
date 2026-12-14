@@ -2,7 +2,7 @@
 
 Análise de um cubo de dados de sensoriamento distribuído por fibra (frequência $\times$ tempo $\times$ posição) registado durante 48 horas, juntamente com um sensor elétrico (do tipo temperatura).
 
-**Resultado principal.** Na zona 522-1024 m os espectros sofrem um shift de +36 bins entre os instantes mais frio e mais quente. Só esta zona tem uma resposta coerente, perante os resultados obtidos.
+**Resultado principal.** Na zona 522-1024 m os espectros sofrem um shift de +36 bins entre os instantes mais frio e mais quente. Só esta zona tem uma resposta coerente, perante os resultados obtidos até à data.
 
 ## 1. Como executar
 
