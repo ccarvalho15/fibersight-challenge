@@ -2,7 +2,7 @@
 
 Análise de um cubo de dados de sensoriamento distribuído por fibra (frequência $\times$ tempo $\times$ posição) registado durante 48 horas, juntamente com um sensor elétrico (do tipo temperatura).
 
-**Resultado principal.** Na zona 522-1024 m os espectros sofrem um shift de +36 bins entre os instantes mais frio e mais quente. Só esta zona tem uma resposta coerente; as verificações que comparam o shift com o sensor e que triam as restantes bandas estão em [O que faria a seguir](#o-que-faria-a-seguir).
+**Resultado principal.** Na zona 522-1024 m os espectros sofrem um shift de +36 bins entre os instantes mais frio e mais quente. Só esta zona tem uma resposta coerente, perante os resultados obtidos.
 
 ## 1. Como executar
 
@@ -204,7 +204,7 @@ A boa zona move-se como um bloco. Nas duas tardes quentes o shift mediano atinge
 
 **Limite do modelo.** A correlação no melhor shift é 1.0 na referência e 0.30 no máximo quente (par frio/quente). Deslocar o espectro frio reproduz bem a *posição* das características espectrais, mas apenas parte da sua *forma*. A máscara `r >= 0.3` não determina o resultado: no máximo quente só 49% das posições passam, mas o shift mediano continua a ser +36 bins. A escala absoluta do mapa usa os 5.33 bins/°C da comparação com o sensor e é indicativa até existir uma referência independente.
 
-**Âmbito.** O resultado principal desta entrega é o shift da boa zona; o mapa de temperatura (3.2) é uma leitura indicativa desse shift. A comparação com o sensor, a análise por blocos de 50 m, a triagem da fibra completa e as hipóteses para as diferenças entre zonas são verificações de apoio; os valores preliminares e a priorização dos testes estão em [O que faria a seguir](#o-que-faria-a-seguir).
+**Âmbito.** O resultado principal desta entrega é o shift da boa zona. Foram executados testes preliminares que viriam a ser validados numa próxima fase, que estão no output da consola. 
 
 ---
 
@@ -227,24 +227,22 @@ O sensor elétrico é um único ponto. Pode validar a tendência temporal, a ord
 
 ## O que faria a seguir
 
-Estas verificações testariam até que ponto o resultado da boa zona generaliza. Nenhuma é necessária para sustentar o resultado de +36 bins; visam as suposições que continuam a ser escolhas.
+Estas verificações testariam até que ponto o resultado da boa zona generaliza.
 
-| Prioridade | Verificação | Dados / esforço | Decisão que mudaria |
+| Prioridade | Verificação | Dados | Decisão que mudaria |
 |---|---|---|---|
-| 1 | Comparação formal entre o shift da boa zona e o sensor elétrico, incluindo a repetibilidade dos dois dias | `results/shift.npz`; horas | Se o shift pode ser usado como leitura de temperatura validada |
-| 2 | Ponto de mudança no campo da fibra completa, com varrimento do limiar, nulo baralhado, bootstrap por blocos e amplitude vs posição | `results/shift_full.npz` existente; horas | Se 1024/1025 m é uma fronteira real, e se a máscara `r ≥ 0.3` determina a conclusão |
-| 3 | Degrau de temperatura controlado | laboratório; dias | Separa temperatura e lag; com fibra de referência e medição independente de deformação, separa também deformação; dá uma calibração real em bins/°C |
-| 4 | OTDR, inspeção do conetor e do lançamento, histograma do ADC em bruto e atenuador conhecido | campo; dias | Confirma o passo de 1 m, a causa da saturação em 420-521 m e a transição em 1024/1025 m |
-| 5 | Sondas de temperatura independentes ao longo da fibra | campo; dias-semanas | Testa se um sensor pontual representa o mapa espacial |
-| 6 | Repetir a aquisição de 48 h | campo; semanas | Testa repetibilidade, deriva e efeitos de instalação |
+| 1 | Comparação formal entre o shift da boa zona e o sensor elétrico, incluindo a repetibilidade dos dois dias | `results/shift.npz` | Se o shift pode ser usado como leitura de temperatura validada |
+| 2 | Ponto de mudança no campo da fibra completa, com varrimento do limiar, nulo baralhado, bootstrap por blocos e amplitude vs posição | `results/shift_full.npz` existente | Se 1024/1025 m é uma fronteira real, e se a máscara `r >= 0.3` determina a conclusão |
+| 3 | Degrau de temperatura controlado | laboratório | Separa temperatura e lag; com fibra de referência e medição independente de deformação, separa também deformação; dá uma calibração real em bins/°C |
+| 4 | OTDR, inspeção do conetor e do lançamento, histograma do ADC em bruto e atenuador conhecido | campo | Confirma o passo de 1 m, a causa da saturação em 420-521 m e a transição em 1024/1025 m |
+| 5 | Sondas de temperatura independentes ao longo da fibra | campo | Testa se um sensor pontual representa o mapa espacial |
+| 6 | Repetir a aquisição de 48 h | campo | Testa repetibilidade, deriva e efeitos de instalação |
 
 Começaria pela comparação com o sensor e pelo ponto de mudança, porque usam dados que já tenho e podem alterar a interpretação. O degrau controlado e o OTDR vêm a seguir, porque resolvem a ambiguidade física. Sondas independentes são a única forma de validar o mapa espacial. Uma nova aquisição é a opção mais cara e ficaria para o fim.
 
 Não converteria bins em Hz sem uma calibração de frequência, não estenderia o mapa de temperatura ao campo afastado, nem afirmaria uma separação temperatura/deformação sem uma medição independente de deformação. As 503 posições também não são 503 amostras independentes.
 
 A calibração do interrogador, a fibra de referência sem deformação e o modelo com alargamento/amplitude continuam em aberto na tabela de limites.
-
-**Informação preliminar para planear os testes.** Foram executados testes preliminares que viriam a ser validados numa próxima fase. 
 
 ## Como usei ferramentas de IA
 
